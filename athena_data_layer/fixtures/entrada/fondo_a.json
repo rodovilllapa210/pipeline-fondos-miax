@@ -1,0 +1,17 @@
+{
+  "markdown_origen": "markdown/bestinver/20261127/fondo_a_datos_fundamentales.md",
+  "modelo": "modelo-sintetico",
+  "datos": {
+    "isin": "ES0000000000", "isin_evidencia": "ISIN de ejemplo",
+    "nombre_producto": "Fondo sintético A", "nombre_producto_evidencia": "Nombre de ejemplo",
+    "nombre_clase": null, "nombre_clase_evidencia": null,
+    "gestora": "Gestora sintética", "gestora_evidencia": "Gestora de ejemplo",
+    "fecha_documento": "2026-11-15", "fecha_documento_evidencia": "15/11/2026",
+    "sri": 4, "sri_evidencia": "Riesgo 4",
+    "periodo_mantenimiento_anios": 5.0, "periodo_mantenimiento_anios_evidencia": "5 años",
+    "gastos_corrientes_pct": 1.8, "gastos_corrientes_pct_evidencia": "1,8 %",
+    "costes_entrada_pct": 0.0, "costes_entrada_pct_evidencia": "0 %",
+    "costes_salida_pct": null, "costes_salida_pct_evidencia": null
+  },
+  "verificacion_evidencias": {"isin": true, "nombre_producto": true, "sri": false}
+}
