@@ -1,2 +1,2 @@
-pyarrow>=17,<23
+pyarrow==22.0.0
 boto3>=1.40,<2

@@ -9,9 +9,10 @@ import pyarrow.parquet as pq
 BASE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BASE))
 from transformar import convertir, procesar
+from soporte import SinAWS
 
 
-class TestTransformacion(unittest.TestCase):
+class TestTransformacion(SinAWS):
     def test_fixtures_del_repositorio(self):
         with tempfile.TemporaryDirectory() as carpeta:
             ruta, total = procesar(BASE / "fixtures" / "entrada", carpeta, "bestinver", "20261127")

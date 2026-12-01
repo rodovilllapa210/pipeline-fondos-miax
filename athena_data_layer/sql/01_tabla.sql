@@ -1,4 +1,5 @@
--- Sustituir BUCKET_DATOS antes de ejecutar. Crear la base en Glue/Athena.
+-- Referencia del esquema; Terraform gestiona la base y tabla. No ejecutar en paralelo a Terraform.
+-- Sustituir BUCKET_DATOS solo si se usa fuera de esta infraestructura.
 CREATE DATABASE IF NOT EXISTS pipeline_fondos;
 
 CREATE EXTERNAL TABLE IF NOT EXISTS pipeline_fondos.fondos_kid (
@@ -13,6 +14,8 @@ CREATE EXTERNAL TABLE IF NOT EXISTS pipeline_fondos.fondos_kid (
   gestora_verificada boolean, fecha_documento_verificada boolean, sri_verificada boolean,
   periodo_mantenimiento_anios_verificada boolean, gastos_corrientes_pct_verificada boolean,
   costes_entrada_pct_verificada boolean, costes_salida_pct_verificada boolean,
+  gastos_corrientes_pct_condicionado boolean, costes_entrada_pct_condicionado boolean,
+  costes_salida_pct_condicionado boolean,
   json_origen string, markdown_origen string, modelo string,
   campos_informados int, isin_formato_valido boolean, isin_duplicado_captura boolean
 )

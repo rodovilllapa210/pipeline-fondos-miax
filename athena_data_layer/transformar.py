@@ -16,6 +16,11 @@ import pyarrow.parquet as pq
 CAMPOS_TEXTO = ("isin", "nombre_producto", "nombre_clase", "gestora")
 CAMPOS_NUMERO = ("periodo_mantenimiento_anios", "gastos_corrientes_pct", "costes_entrada_pct", "costes_salida_pct")
 CAMPOS = (*CAMPOS_TEXTO, "fecha_documento", "sri", *CAMPOS_NUMERO)
+CAMPOS_COSTES = ("gastos_corrientes_pct", "costes_entrada_pct", "costes_salida_pct")
+RE_CONDICION = re.compile(
+    r"\b(desde|hasta|excepto|siempre que|en caso de|durante|antes de|"
+    r"despues de|después de|a partir de)\b", re.IGNORECASE,
+)
 PATRON_FUENTE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 
 
@@ -25,6 +30,7 @@ def esquema():
     campos += [pa.field(c, pa.float64()) for c in CAMPOS_NUMERO]
     campos += [pa.field(c + "_evidencia", pa.string()) for c in CAMPOS]
     campos += [pa.field(c + "_verificada", pa.bool_()) for c in CAMPOS]
+    campos += [pa.field(c + "_condicionado", pa.bool_()) for c in CAMPOS_COSTES]
     campos += [pa.field(c, pa.string()) for c in ("json_origen", "markdown_origen", "modelo")]
     campos += [pa.field("campos_informados", pa.int32()), pa.field("isin_formato_valido", pa.bool_()), pa.field("isin_duplicado_captura", pa.bool_())]
     return pa.schema(campos)
@@ -65,6 +71,10 @@ def convertir(documento, origen):
         if verificada is not None and not isinstance(verificada, bool):
             raise ValueError(f"verificación de {campo}: se esperaba booleano o null")
         fila[campo + "_verificada"] = verificada
+    # Se conserva el valor declarado; la marca no convierte un coste condicionado en vigente.
+    for campo in CAMPOS_COSTES:
+        evidencia = fila[campo + "_evidencia"]
+        fila[campo + "_condicionado"] = None if evidencia is None else bool(RE_CONDICION.search(evidencia))
     fila.update(json_origen=origen, markdown_origen=texto(documento.get("markdown_origen"), "markdown_origen"), modelo=texto(documento.get("modelo"), "modelo"))
     fila["campos_informados"] = sum(fila[c] is not None for c in CAMPOS)
     fila["isin_formato_valido"] = None if fila["isin"] is None else bool(re.fullmatch(r"[A-Z]{2}[A-Z0-9]{9}[0-9]", fila["isin"]))

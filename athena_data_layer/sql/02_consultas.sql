@@ -2,7 +2,7 @@
 SELECT * FROM pipeline_fondos.fondos_kid
 WHERE fuente = 'bestinver' AND fecha_captura = '20261127';
 
--- Ejemplo de filtrado por gestora y riesgo, ordenado por coste informado.
+-- Costes declarados en la captura; no se afirma vigencia actual ni incondicionalidad.
 SELECT fuente, fecha_captura, isin, nombre_producto, nombre_clase, gestora, sri, gastos_corrientes_pct
 FROM pipeline_fondos.fondos_kid
 WHERE fuente = 'bestinver' AND fecha_captura = '20261127'
@@ -11,7 +11,8 @@ ORDER BY gastos_corrientes_pct ASC NULLS LAST;
 
 -- Comparación sobre una captura explícita, sin convertir null a cero.
 SELECT fuente, gestora, count(*) AS registros,
-       avg(gastos_corrientes_pct) AS gastos_medios_pct,
+       avg(CASE WHEN gastos_corrientes_pct_condicionado = false
+                THEN gastos_corrientes_pct END) AS media_sin_condicion_detectada_pct,
        count(gastos_corrientes_pct) AS registros_con_gastos
 FROM pipeline_fondos.fondos_kid
 WHERE fecha_captura = '20261127'

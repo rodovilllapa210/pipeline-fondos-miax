@@ -1,7 +1,7 @@
-# Máquina de estados que encadena las tres etapas. Cada etapa recibe como entrada el resumen
+# Máquina de estados que encadena las cuatro etapas. Cada etapa recibe como entrada el resumen
 # de la anterior (bucket, prefijo, fecha, claves...).
 #
-#   Descarga ──> Markdown (Map: un PDF por invocación, en paralelo) ──> Extraccion
+#   Descarga ──> Markdown (Map: un PDF por invocación) ──> Extraccion ──> Publicacion
 #
 # La etapa 2 se reparte en una invocación por PDF para no chocar con el límite de 15 minutos
 # de Lambda (el OCR tarda varios segundos por página); después se juntan las claves de todos
@@ -166,7 +166,31 @@ locals {
             Next      = "ErrorExtraccion"
           }
         ]
-        Default = "PipelineCorrecto"
+        Default = "Publicacion"
+      }
+
+      Publicacion = {
+        Type     = "Task"
+        Resource = "arn:aws:states:::lambda:invoke"
+        Arguments = {
+          FunctionName = aws_lambda_function.etapa["athena_data_layer"].arn
+          Payload      = "{% $states.input %}"
+        }
+        # La Lambda conserva el resumen de extracción en raíz y añade publicacion.
+        Output = "{% $states.result.Payload %}"
+        Retry  = local.reintentos_lambda
+        Next   = "ValidarPublicacion"
+      }
+
+      ValidarPublicacion = {
+        Type = "Choice"
+        Choices = [
+          {
+            Condition = "{% $count($states.input.publicacion.fallos) = 0 and (($states.input.publicacion.publicado = true and $states.input.publicacion.registros > 0) or $states.input.publicacion.estado = 'omitida_captura_incompleta') %}"
+            Next      = "PipelineCorrecto"
+          }
+        ]
+        Default = "ErrorPublicacion"
       }
 
       PipelineCorrecto = {
@@ -195,6 +219,12 @@ locals {
         Type  = "Fail"
         Error = "ExtraccionIncompleta"
         Cause = "Se han registrado fallos durante la extraccion de los KID."
+      }
+
+      ErrorPublicacion = {
+        Type  = "Fail"
+        Error = "PublicacionIncompleta"
+        Cause = "La cuarta etapa no devolvio una publicacion valida ni una omision explicita."
       }
     }
   }

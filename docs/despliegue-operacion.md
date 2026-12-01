@@ -10,6 +10,10 @@ remoto S3 con versionado y bloqueo del estado.
 El bootstrap IAM y los recursos de estado deben estar configurados
 antes del primer despliegue.
 
+La cuarta etapa Parquet/Glue/Athena requiere un bootstrap IAM adicional antes del
+workflow. Sus permisos, comandos propuestos de despliegue y carga histórica están en
+[athena_data_layer/DESPLIEGUE.md](../athena_data_layer/DESPLIEGUE.md).
+
 ## CI/CD
 
 Workflow: .github/workflows/deploy.yaml
@@ -88,6 +92,7 @@ Las ejecuciones pueden iniciarse desde la consola AWS o mediante AWS CLI.
 | DescargaIncompleta | Revisar scraping y disponibilidad |
 | ConversionIncompleta | Revisar PDF y logs de conversión |
 | ExtraccionIncompleta | Revisar Markdown y extracción |
+| PublicacionIncompleta | Revisar captura, escritura condicional y partición Glue |
 
 Los resultados correctos permanecen en S3 y pueden reutilizarse
 en ejecuciones posteriores.
@@ -101,6 +106,7 @@ Grupos de logs CloudWatch:
 - /aws/lambda/pipeline-fondos-descarga
 - /aws/lambda/pipeline-fondos-markdown
 - /aws/lambda/pipeline-fondos-extraccion
+- /aws/lambda/pipeline-fondos-publicacion (tras desplegar la cuarta etapa)
 
 Retención configurada: 7 días.
 

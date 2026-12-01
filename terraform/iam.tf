@@ -32,6 +32,14 @@ data "aws_iam_policy_document" "lambda" {
     sid       = "ListarBucket"
     actions   = ["s3:ListBucket"]
     resources = [aws_s3_bucket.datos.arn]
+    dynamic "condition" {
+      for_each = each.key == "athena_data_layer" ? [1] : []
+      content {
+        test     = "StringLike"
+        variable = "s3:prefix"
+        values   = ["download/*", "extraction/*", "curated/fondos/*"]
+      }
+    }
   }
 
   dynamic "statement" {
@@ -47,6 +55,15 @@ data "aws_iam_policy_document" "lambda" {
     sid       = "EscribirEtapa"
     actions   = ["s3:GetObject", "s3:PutObject"]
     resources = ["${aws_s3_bucket.datos.arn}/${each.value.escribe}/*"]
+  }
+
+  dynamic "statement" {
+    for_each = each.key == "athena_data_layer" ? [1] : []
+    content {
+      sid       = "RegistrarParticionesFondos"
+      actions   = ["glue:GetTable", "glue:GetPartition", "glue:CreatePartition"]
+      resources = [local.catalogo_glue_arn, local.base_glue_arn, local.tabla_glue_arn]
+    }
   }
 
   dynamic "statement" {
