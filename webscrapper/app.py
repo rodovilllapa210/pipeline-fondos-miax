@@ -1,4 +1,8 @@
-"""Handler de AWS Lambda para la etapa 1 (descarga de documentos de Bestinver).
+"""Handler de AWS Lambda para la etapa 1 (descarga de documentos de una gestora).
+
+La gestora se elige con "prefijo": "bestinver" (por defecto) o "azvalor". Cada una
+tiene su script (descargar_kids_<gestora>.py) y "prefijo" es también su carpeta dentro de download/.
+Un prefijo desconocido lanza ErrorEtapa con la lista de gestoras válidas.
 
 Pensado para lanzarse con un horario de AWS. Admite tres formas de evento:
 
@@ -6,7 +10,7 @@ Pensado para lanzarse con un horario de AWS. Admite tres formas de evento:
        {"time": "<aws.scheduler.scheduled-time>"}
    Scheduler sustituye <aws.scheduler.scheduled-time> por la hora programada
    (ISO 8601 en UTC, p. ej. "2026-11-26T06:00:00Z"). Se pueden añadir el resto de
-   parámetros: {"time": "<aws.scheduler.scheduled-time>", "prefijo": "bestinver", "delay": 1.0}
+   parámetros: {"time": "<aws.scheduler.scheduled-time>", "prefijo": "azvalor", "delay": 1.0}
 
 2. Regla programada de EventBridge (rate/cron), que envía su evento estándar:
        {"source": "aws.events", "detail-type": "Scheduled Event",
@@ -25,10 +29,15 @@ Devuelve el resumen de `descargar_documentos`, que es el evento de entrada de la
      "claves": ["download/<prefijo>/<fecha>/<slug>_<tipo>.pdf", ...], "fallos": [...]}
 """
 
+import importlib
+import math
 from datetime import datetime, timezone
 
 from common import almacenamiento_s3 as alm
-from descargar_kids_bestinver import descargar_documentos
+
+# Gestoras con script propio: prefijo -> módulo `descargar_kids_<gestora>`.
+# El módulo se importa solo al usarlo, así la imagen funciona aunque no incluya los de otras gestoras.
+GESTORAS = ("bestinver", "azvalor")
 
 
 def fecha_de_hora(hora: str) -> str:
@@ -44,6 +53,8 @@ def fecha_de_hora(hora: str) -> str:
 
 def parametros_evento(event) -> dict:
     """Parámetros de la etapa a partir de un evento de Scheduler, de una regla de EventBridge o directo."""
+    if event is not None and not isinstance(event, dict):
+        raise ValueError("el evento debe ser un objeto JSON")
     event = alm.evento_lambda(event)
     parametros = dict(event)
     if isinstance(event.get("detail"), dict):  # regla programada de EventBridge
@@ -53,13 +64,28 @@ def parametros_evento(event) -> dict:
     return parametros
 
 
+def modulo_de_gestora(prefijo: str):
+    """Módulo con `descargar_documentos` de la gestora indicada por el prefijo."""
+    gestora = str(prefijo).strip().strip("/").lower()
+    if gestora not in GESTORAS:
+        raise alm.ErrorEtapa(f"gestora desconocida '{prefijo}'; gestoras válidas: {', '.join(GESTORAS)}")
+    return importlib.import_module(f"descargar_kids_{gestora}")
+
+
 def handler(event, context):
     parametros = parametros_evento(event)
-    print(f"Parámetros: fecha={parametros.get('fecha') or 'hoy'}, "
-          f"prefijo={parametros.get('prefijo', alm.PREFIJO_POR_DEFECTO)}")
-    return descargar_documentos(
+    prefijo = parametros.get("prefijo", alm.PREFIJO_POR_DEFECTO)
+    modulo = modulo_de_gestora(prefijo)
+    try:
+        delay = float(parametros.get("delay", 1.0))
+    except (TypeError, ValueError):
+        raise ValueError("delay debe ser un número finito no negativo")
+    if not math.isfinite(delay) or delay < 0:
+        raise ValueError("delay debe ser un número finito no negativo")
+    print(f"Parámetros: fecha={parametros.get('fecha') or 'hoy'}, prefijo={prefijo}")
+    return modulo.descargar_documentos(
         bucket=parametros.get("bucket", alm.BUCKET_POR_DEFECTO),
-        prefijo=parametros.get("prefijo", alm.PREFIJO_POR_DEFECTO),
+        prefijo=str(prefijo).strip().strip("/").lower(),
         fecha=parametros.get("fecha"),
-        delay=float(parametros.get("delay", 1.0)),
+        delay=delay,
     )
