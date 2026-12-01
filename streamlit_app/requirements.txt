@@ -1,0 +1,5 @@
+streamlit==1.67.0
+pandas==2.3.3
+boto3==1.44.12
+# Dependencia transitiva de Streamlit: misma versión binaria ya validada en este proyecto.
+pyarrow==22.0.0
