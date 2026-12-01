@@ -103,3 +103,18 @@ def test_el_handler_funciona_con_los_scripts_reales(monkeypatch):
         monkeypatch.setattr(modulo, "descargar_documentos", lambda **kw: {"modulo": kw["prefijo"], "fallos": []})
     assert app.handler({"prefijo": "azvalor"}, None)["modulo"] == "azvalor"
     assert app.handler({}, None)["modulo"] == "bestinver"
+
+
+@pytest.mark.parametrize("delay", [-1, "nan", "inf", "-inf", None, "no-numero"])
+@pytest.mark.parametrize("gestora", ["bestinver", "azvalor"])
+def test_delay_invalido_no_inicia_descargas(llamadas, delay, gestora):
+    with pytest.raises(ValueError, match="delay"):
+        app.handler({"prefijo": gestora, "delay": delay}, None)
+    assert llamadas == []
+
+
+@pytest.mark.parametrize("evento", [[], "azvalor", 1])
+def test_evento_invalido(llamadas, evento):
+    with pytest.raises(ValueError, match="evento"):
+        app.handler(evento, None)
+    assert llamadas == []

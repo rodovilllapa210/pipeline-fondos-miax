@@ -3,11 +3,11 @@ Descarga los KID (documentos de datos fundamentales) de los fondos de Azvalor y 
 
 Flujo:
   1. Lee robots.txt y abre https://www.azvalor.com/fondos/, cuyo menú lista las fichas de todos
-     los productos (fondos de inversión, de pensiones y SICAV de Luxemburgo).
+     los productos dentro del alcance (fondos de inversión y SICAV de Luxemburgo).
   2. En cada ficha lee el nombre, el ISIN y el enlace al KID. El texto del enlace cambia según el
      producto ("Folleto simplificado (DFP)", "DDFP" o "Documento de datos fundamentales") y la URL
      cambia en cada actualización, así que siempre se lee del HTML, nunca se construye.
-     Un plan de empleo (Azvalor Global Value Empleo) no publica KID y se omite.
+     La sección fondos-de-pensiones se excluye antes de visitar sus fichas.
   3. Descarga cada PDF y lo sube a
          s3://<bucket>/download/<prefijo>/<AAAAMMDD>/<slug-fondo>[_<clase>]_datos_fundamentales.pdf
      con los metadatos url-origen, isin (si se conoce), gestora, fecha-descarga y sha256.
@@ -28,7 +28,10 @@ Uso:
 import argparse
 import hashlib
 import json
+import ipaddress
+import math
 import re
+import socket
 import sys
 import time
 import unicodedata
@@ -40,6 +43,7 @@ from urllib.parse import urljoin, urlparse
 import requests
 from botocore.exceptions import BotoCoreError, ClientError
 from lxml import html
+from lxml.etree import ParserError
 
 # Raíz del repo en el path para poder importar el paquete común al ejecutar el script directamente
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -54,7 +58,8 @@ SUFIJO_KID = "datos_fundamentales"  # las etapas 2 y 3 reconocen así el KID
 NOMBRE_MANIFIESTO = "_manifiesto.json"  # .json: las etapas siguientes listan solo los .pdf
 
 # Las fichas están en /<sección>/<fondo>/ (la sección sola es un índice)
-SECCIONES = ("fondos-de-inversion", "fondos-de-pensiones", "sicavs")
+SECCIONES = ("fondos-de-inversion", "sicavs")
+MAX_REDIRECCIONES = 5
 
 # Selectores: el principal es el XPath encontrado en la web; el de respaldo es más general
 XPATH_FICHAS = "//nav//a/@href"
@@ -105,25 +110,77 @@ def fecha_del_nombre(nombre: str) -> str | None:
     m = RE_FECHA_PUNTOS.search(nombre)
     if m:
         dia, mes, anio = m.groups()
-        return f"{anio}-{mes}-{dia}"
+        candidata = f"{anio}-{mes}-{dia}"
+        try:
+            return date.fromisoformat(candidata).isoformat()
+        except ValueError:
+            return None
     m = RE_FECHA_COMPACTA.search(nombre)
     if m:
-        return "-".join(m.groups())
+        try:
+            return date.fromisoformat("-".join(m.groups())).isoformat()
+        except ValueError:
+            return None
     return None
+
+
+class ErrorURL(alm.ErrorEtapa):
+    """Origen documental no autorizado."""
+
+
+def validar_url(url: str) -> str:
+    """Solo HTTPS del dominio documental conocido, sin credenciales ni puertos alternativos."""
+    try:
+        partes = urlparse(url)
+        valida = (partes.scheme == "https" and partes.hostname == "www.azvalor.com"
+                  and partes.port in (None, 443) and partes.username is None
+                  and partes.password is None and not any(c.isspace() for c in url)
+                  and "\\" not in url)
+    except (TypeError, ValueError):
+        valida = False
+    if not valida:
+        raise ErrorURL("URL fuera del origen HTTPS autorizado de Azvalor")
+    return partes._replace(fragment="").geturl()
 
 
 class Cliente:
     """Sesión HTTP educada: User-Agent honesto, pausa entre peticiones, tope total y robots.txt."""
 
     def __init__(self, delay: float):
+        if not math.isfinite(delay) or delay < 0:
+            raise ValueError("delay debe ser un número finito no negativo")
         self.delay = delay
         self.peticiones = 0
         self.ultima = None
         self.robots = None
         self.sesion = requests.Session()
+        # No heredar proxies ni autenticación de .netrc del entorno de ejecución.
+        self.sesion.trust_env = False
         self.sesion.headers["User-Agent"] = USER_AGENT
 
     def get(self, url: str, timeout: int = 30):
+        for salto in range(MAX_REDIRECCIONES + 1):
+            url = validar_url(url)
+            if self.robots is not None and not self.permitido(url):
+                raise requests.RequestException("robots.txt no permite el destino")
+            try:
+                direcciones = socket.getaddrinfo(urlparse(url).hostname, 443, type=socket.SOCK_STREAM)
+            except OSError as error:
+                raise requests.ConnectionError("no se pudo resolver el dominio autorizado") from error
+            if not direcciones or any(not ipaddress.ip_address(d[4][0]).is_global for d in direcciones):
+                raise requests.RequestException("el dominio resuelve a una dirección no pública")
+            resp = self._peticion(url, timeout)
+            if resp.status_code not in (301, 302, 303, 307, 308):
+                return resp
+            destino = resp.headers.get("Location")
+            resp.close()
+            if not destino:
+                raise requests.RequestException("redirección sin Location")
+            if salto == MAX_REDIRECCIONES:
+                raise requests.RequestException("demasiadas redirecciones")
+            url = urljoin(url, destino)
+
+    def _peticion(self, url: str, timeout: int):
         if self.peticiones >= MAX_PETICIONES:
             raise alm.ErrorEtapa(f"tope de {MAX_PETICIONES} peticiones alcanzado")
         if self.ultima is not None:
@@ -132,7 +189,7 @@ class Cliente:
                 time.sleep(falta)
         self.peticiones += 1
         try:
-            return self.sesion.get(url, timeout=timeout)
+            return self.sesion.get(url, timeout=timeout, allow_redirects=False)
         finally:
             self.ultima = time.monotonic()
 
@@ -143,18 +200,20 @@ class Cliente:
         return resp.text, resp.url
 
     def cargar_robots(self) -> None:
-        """Lee robots.txt. Sin reglas (404, 418...) todo está permitido (RFC 9309); con error 5xx, nada."""
+        """Lee robots.txt; aborta ante 401, 403, 429, 5xx o estados inesperados."""
         resp = self.get(BASE + "/robots.txt")
-        if resp.status_code >= 500:
+        if resp.status_code >= 500 or resp.status_code in (401, 403, 429):
             raise alm.ErrorEtapa(f"robots.txt no disponible (HTTP {resp.status_code})")
+        if resp.status_code != 200 and not 400 <= resp.status_code < 500:
+            raise alm.ErrorEtapa(f"respuesta inesperada de robots.txt (HTTP {resp.status_code})")
         self.robots = urllib.robotparser.RobotFileParser()
         self.robots.parse(resp.text.splitlines() if resp.status_code == 200 else [])
+        self.delay = max(self.delay, self.robots.crawl_delay(USER_AGENT) or 0)
 
     def permitido(self, url: str) -> bool:
-        """Aplica robots.txt de Azvalor a sus URL; los PDF de otros dominios no dependen de él."""
-        if urlparse(url).netloc != urlparse(BASE).netloc:
-            return True
-        return self.robots.can_fetch(USER_AGENT, url)
+        """Aplica robots.txt y rechaza cualquier origen no autorizado."""
+        validar_url(url)
+        return self.robots is not None and self.robots.can_fetch(USER_AGENT, url)
 
 
 def parsear_menu(texto_html: str, url_base: str) -> list[str]:
@@ -164,10 +223,13 @@ def parsear_menu(texto_html: str, url_base: str) -> list[str]:
     def fichas(hrefs):
         urls = []
         for href in hrefs:
-            url = urljoin(url_base, href)
+            try:
+                url = validar_url(urljoin(url_base, href))
+            except alm.ErrorEtapa:
+                continue
+            url = urlparse(url)._replace(query="", fragment="").geturl()
             partes = [p for p in urlparse(url).path.split("/") if p]
-            propia = urlparse(url).netloc == urlparse(BASE).netloc  # no seguir enlaces a otras webs
-            if propia and len(partes) == 2 and partes[0] in SECCIONES and url not in urls:
+            if len(partes) == 2 and partes[0] in SECCIONES and url not in urls:
                 urls.append(url)
         return urls
 
@@ -182,6 +244,8 @@ def parsear_ficha(texto_html: str, url_ficha: str) -> dict:
     """Lee una ficha: fondo, clase, ISIN y URL del KID (url_pdf es None si no publica KID)."""
     arbol = html.fromstring(texto_html)
     fondo = " ".join(arbol.xpath(XPATH_TITULO)[:1]).strip()
+    if not fondo:
+        raise ValueError("ficha sin nombre de producto")
 
     isin = None
     for texto in arbol.xpath(XPATH_ISIN):
@@ -195,7 +259,7 @@ def parsear_ficha(texto_html: str, url_ficha: str) -> dict:
     url_pdf = None
     for a in enlaces:
         if es_enlace_kid(a.text_content()):
-            url_pdf = urljoin(url_ficha, a.get("href"))
+            url_pdf = validar_url(urljoin(url_ficha, a.get("href")))
             break
 
     nombre_pdf = url_pdf.rsplit("/", 1)[-1] if url_pdf else ""
@@ -259,7 +323,20 @@ def descargar_documentos(
     Devuelve el resumen con `bucket`, `prefijo`, `fecha`, `claves` (los PDF, no el manifiesto)
     y `fallos`; es el evento de entrada de la etapa 2.
     """
-    fecha = alm.comprobar_fecha(fecha) if fecha else date.today().strftime("%Y%m%d")
+    if not isinstance(bucket, str) or not bucket.strip() or bucket != bucket.strip() or "/" in bucket:
+        raise ValueError("bucket debe ser un nombre de bucket")
+    if not isinstance(prefijo, str) or prefijo.strip().strip("/").lower() != GESTORA:
+        raise ValueError("este scraper solo admite prefijo=azvalor")
+    prefijo = GESTORA
+    if fecha is not None and (not isinstance(fecha, str) or not re.fullmatch(r"[0-9]{8}", fecha)):
+        raise ValueError("fecha no válida, formato AAAAMMDD")
+    fecha = alm.comprobar_fecha(fecha) if fecha is not None else date.today().strftime("%Y%m%d")
+    try:
+        delay = float(delay)
+    except (TypeError, ValueError):
+        raise ValueError("delay debe ser un número finito no negativo")
+    if not math.isfinite(delay) or delay < 0:
+        raise ValueError("delay debe ser un número finito no negativo")
     carpeta_s3 = alm.carpeta(alm.CARPETA_DESCARGA, prefijo, fecha)
     s3 = None if solo_listar else alm.conectar(bucket)
     destino = "(solo listar, sin S3)" if solo_listar else f"s3://{bucket}/{carpeta_s3}/"
@@ -273,7 +350,12 @@ def descargar_documentos(
         texto, url_final = cliente.pagina(URL_FONDOS)
     except requests.RequestException as e:
         raise alm.ErrorEtapa(f"no se pudo abrir la web de Azvalor: {e}") from e
-    fichas = parsear_menu(texto, url_final)
+    try:
+        fichas = parsear_menu(texto, url_final)
+    except (ValueError, ParserError) as error:
+        raise alm.ErrorEtapa("listado de Azvalor vacío o inválido") from error
+    if not fichas:
+        raise alm.ErrorEtapa("no se encontraron fichas de fondos de inversión o SICAV")
     print(f"Encontradas {len(fichas)} fichas.\n")
 
     filas, fallos = [], []
@@ -285,13 +367,14 @@ def descargar_documentos(
             continue
         try:
             doc = parsear_ficha(cliente.pagina(url_ficha)[0], url_ficha)
-        except requests.RequestException as e:
+        except (requests.RequestException, ErrorURL, ValueError, ParserError) as e:
             print(f"    [error] no se pudo abrir la página: {e}")
             fallos.append({"fondo": url_ficha, "detalle": "página"})
             continue
         nombre = doc["fondo"] or url_ficha
         if not doc["url_pdf"]:
             print(f"    [sin documento] {nombre} no publica KID")
+            fallos.append({"fondo": nombre, "detalle": "sin KID"})
             continue
         if not cliente.permitido(doc["url_pdf"]):
             print("    [omitido] robots.txt no permite el PDF")
@@ -311,7 +394,7 @@ def descargar_documentos(
         try:
             resp = cliente.get(doc["url_pdf"], timeout=60)
             resp.raise_for_status()
-        except requests.RequestException as e:
+        except (requests.RequestException, ErrorURL) as e:
             print(f"    [error] descarga: {e}")
             fallos.append({"fondo": nombre, "detalle": "descarga"})
             continue
@@ -329,6 +412,8 @@ def descargar_documentos(
         filas.append(fila)
         print(f"    [ok] s3://{bucket}/{clave}")
 
+    if not filas and not fallos:
+        fallos.append({"fondo": GESTORA, "detalle": "ningún KID disponible"})
     manifiesto = json.dumps(filas, ensure_ascii=False, indent=2)
     if solo_listar and not manifiesto_local:
         manifiesto_local = f"manifiesto_{GESTORA}.json"
@@ -377,7 +462,7 @@ def main(argv=None) -> int:
     try:
         resumen = descargar_documentos(
             args.bucket, args.prefijo, args.fecha, args.delay, args.solo_listar, args.manifiesto_local)
-    except alm.ErrorEtapa as e:
+    except (alm.ErrorEtapa, ValueError) as e:
         print(f"[error] {e}")
         return 1
     return 1 if resumen["fallos"] else 0

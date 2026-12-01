@@ -5,6 +5,7 @@ ni imágenes) para que ocupen poco.
 """
 
 import sys
+import socket
 import types
 from pathlib import Path
 
@@ -47,10 +48,14 @@ def leer_html(nombre: str) -> str:
 class Respuesta:
     """Lo mínimo de requests.Response que usan los scripts."""
 
-    def __init__(self, url, cuerpo=b"", estado=200):
+    def __init__(self, url, cuerpo=b"", estado=200, headers=None):
         self.url = url
         self.status_code = estado
         self.content = cuerpo.encode("utf-8") if isinstance(cuerpo, str) else cuerpo
+        self.headers = headers or {}
+
+    def close(self):
+        pass
 
     @property
     def text(self):
@@ -76,6 +81,8 @@ class SesionFalsa:
 
     def get(self, url, timeout=None, **kwargs):
         self.peticiones.append(url)
+        if url in self.redirecciones and not kwargs.get("allow_redirects", True):
+            return Respuesta(url, estado=302, headers={"Location": self.redirecciones[url]})
         final = self.redirecciones.get(url, url)
         valor = self.paginas.get(final)
         if isinstance(valor, tuple):
@@ -104,6 +111,22 @@ class S3Falso:
 def html_real():
     """Función que lee una página de fixtures/."""
     return leer_html
+
+
+@pytest.fixture(autouse=True)
+def bloquear_servicios_externos(monkeypatch):
+    """Una simulación ausente falla antes de abrir sockets, resolver DNS o invocar AWS."""
+    def prohibido(*args, **kwargs):
+        raise AssertionError("prueba sin simulación: acceso externo prohibido")
+    monkeypatch.setattr(socket.socket, "connect", prohibido)
+    monkeypatch.setattr(socket.socket, "connect_ex", prohibido)
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [
+        (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))])
+    monkeypatch.setattr(requests.sessions.Session, "request", prohibido)
+    monkeypatch.setattr(boto3, "client", prohibido)
+    monkeypatch.setattr(boto3.session.Session, "client", prohibido)
+    from botocore.client import BaseClient
+    monkeypatch.setattr(BaseClient, "_make_api_call", prohibido)
 
 
 @pytest.fixture

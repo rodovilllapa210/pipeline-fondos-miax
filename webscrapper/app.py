@@ -30,6 +30,7 @@ Devuelve el resumen de `descargar_documentos`, que es el evento de entrada de la
 """
 
 import importlib
+import math
 from datetime import datetime, timezone
 
 from common import almacenamiento_s3 as alm
@@ -52,6 +53,8 @@ def fecha_de_hora(hora: str) -> str:
 
 def parametros_evento(event) -> dict:
     """Parámetros de la etapa a partir de un evento de Scheduler, de una regla de EventBridge o directo."""
+    if event is not None and not isinstance(event, dict):
+        raise ValueError("el evento debe ser un objeto JSON")
     event = alm.evento_lambda(event)
     parametros = dict(event)
     if isinstance(event.get("detail"), dict):  # regla programada de EventBridge
@@ -73,10 +76,16 @@ def handler(event, context):
     parametros = parametros_evento(event)
     prefijo = parametros.get("prefijo", alm.PREFIJO_POR_DEFECTO)
     modulo = modulo_de_gestora(prefijo)
+    try:
+        delay = float(parametros.get("delay", 1.0))
+    except (TypeError, ValueError):
+        raise ValueError("delay debe ser un número finito no negativo")
+    if not math.isfinite(delay) or delay < 0:
+        raise ValueError("delay debe ser un número finito no negativo")
     print(f"Parámetros: fecha={parametros.get('fecha') or 'hoy'}, prefijo={prefijo}")
     return modulo.descargar_documentos(
         bucket=parametros.get("bucket", alm.BUCKET_POR_DEFECTO),
         prefijo=str(prefijo).strip().strip("/").lower(),
         fecha=parametros.get("fecha"),
-        delay=float(parametros.get("delay", 1.0)),
+        delay=delay,
     )
