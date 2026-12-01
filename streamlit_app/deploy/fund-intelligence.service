@@ -1,0 +1,33 @@
+[Unit]
+Description=Fund Intelligence - dashboard academico
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=fundintelligence
+Group=fundintelligence
+WorkingDirectory=/opt/fund-intelligence
+EnvironmentFile=/etc/fund-intelligence.env
+Environment=XDG_CACHE_HOME=/var/cache/fund-intelligence
+ExecStart=/opt/fund-intelligence/.venv/bin/python -m streamlit run /opt/fund-intelligence/streamlit_app/app.py --server.address=0.0.0.0 --server.port=8501
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+StateDirectory=fund-intelligence
+CacheDirectory=fund-intelligence
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ReadWritePaths=/var/lib/fund-intelligence /var/cache/fund-intelligence
+MemoryMax=1500M
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

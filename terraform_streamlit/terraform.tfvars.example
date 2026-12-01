@@ -1,0 +1,5 @@
+# Copiar a terraform.tfvars y sustituir TODOS los marcadores con información verificada.
+vpc_id       = "vpc-REEMPLAZAR"
+subnet_id    = "subnet-REEMPLAZAR"
+ssh_key_name = "key-pair-existente-REEMPLAZAR"
+ssh_cidr     = "192.0.2.10/32" # IP documental de ejemplo, no una IP de administración real.
