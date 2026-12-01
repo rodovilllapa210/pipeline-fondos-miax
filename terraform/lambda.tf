@@ -24,6 +24,7 @@ resource "aws_lambda_function" "etapa" {
   depends_on = [
     aws_iam_role_policy_attachment.lambda_logs,
     aws_iam_role_policy.lambda,
+    aws_glue_catalog_table.fondos,
   ]
 }
 

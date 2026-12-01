@@ -17,3 +17,14 @@ output "maquina_estados" {
   description = "ARN de la máquina de estados que encadena las etapas."
   value       = aws_sfn_state_machine.pipeline.arn
 }
+
+output "athena" {
+  description = "Contrato de consulta de la capa analítica."
+  value = {
+    region     = var.region
+    base_datos = aws_glue_catalog_database.fondos.name
+    tabla      = aws_glue_catalog_table.fondos.name
+    workgroup  = aws_athena_workgroup.fondos.name
+    resultados = "s3://${aws_s3_bucket.datos.bucket}/athena-results/"
+  }
+}

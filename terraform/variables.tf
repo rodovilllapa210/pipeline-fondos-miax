@@ -5,7 +5,7 @@ variable "region" {
 }
 
 variable "bucket" {
-  description = "Bucket de S3 donde leen y escriben todas las etapas (download/, markdown/, extraction/)."
+  description = "Bucket privado de las etapas y consultas (download/, markdown/, extraction/, curated/fondos/, athena-results/)."
   type        = string
   default     = "miax14-pipeline-fondos"
 }

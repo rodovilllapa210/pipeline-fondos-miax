@@ -167,6 +167,7 @@ data "aws_iam_policy_document" "despliegue" {
 
     resources = [
       "arn:aws:iam::${local.cuenta}:policy/pipeline-fondos-despliegue",
+      "arn:aws:iam::${local.cuenta}:policy/pipeline-fondos-despliegue-athena",
     ]
   }
 

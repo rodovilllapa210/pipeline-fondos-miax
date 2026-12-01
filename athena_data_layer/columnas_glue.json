@@ -1,0 +1,158 @@
+[
+  {
+    "Name": "isin",
+    "Type": "string"
+  },
+  {
+    "Name": "nombre_producto",
+    "Type": "string"
+  },
+  {
+    "Name": "nombre_clase",
+    "Type": "string"
+  },
+  {
+    "Name": "gestora",
+    "Type": "string"
+  },
+  {
+    "Name": "fecha_documento",
+    "Type": "date"
+  },
+  {
+    "Name": "sri",
+    "Type": "int"
+  },
+  {
+    "Name": "periodo_mantenimiento_anios",
+    "Type": "double"
+  },
+  {
+    "Name": "gastos_corrientes_pct",
+    "Type": "double"
+  },
+  {
+    "Name": "costes_entrada_pct",
+    "Type": "double"
+  },
+  {
+    "Name": "costes_salida_pct",
+    "Type": "double"
+  },
+  {
+    "Name": "isin_evidencia",
+    "Type": "string"
+  },
+  {
+    "Name": "nombre_producto_evidencia",
+    "Type": "string"
+  },
+  {
+    "Name": "nombre_clase_evidencia",
+    "Type": "string"
+  },
+  {
+    "Name": "gestora_evidencia",
+    "Type": "string"
+  },
+  {
+    "Name": "fecha_documento_evidencia",
+    "Type": "string"
+  },
+  {
+    "Name": "sri_evidencia",
+    "Type": "string"
+  },
+  {
+    "Name": "periodo_mantenimiento_anios_evidencia",
+    "Type": "string"
+  },
+  {
+    "Name": "gastos_corrientes_pct_evidencia",
+    "Type": "string"
+  },
+  {
+    "Name": "costes_entrada_pct_evidencia",
+    "Type": "string"
+  },
+  {
+    "Name": "costes_salida_pct_evidencia",
+    "Type": "string"
+  },
+  {
+    "Name": "isin_verificada",
+    "Type": "boolean"
+  },
+  {
+    "Name": "nombre_producto_verificada",
+    "Type": "boolean"
+  },
+  {
+    "Name": "nombre_clase_verificada",
+    "Type": "boolean"
+  },
+  {
+    "Name": "gestora_verificada",
+    "Type": "boolean"
+  },
+  {
+    "Name": "fecha_documento_verificada",
+    "Type": "boolean"
+  },
+  {
+    "Name": "sri_verificada",
+    "Type": "boolean"
+  },
+  {
+    "Name": "periodo_mantenimiento_anios_verificada",
+    "Type": "boolean"
+  },
+  {
+    "Name": "gastos_corrientes_pct_verificada",
+    "Type": "boolean"
+  },
+  {
+    "Name": "costes_entrada_pct_verificada",
+    "Type": "boolean"
+  },
+  {
+    "Name": "costes_salida_pct_verificada",
+    "Type": "boolean"
+  },
+  {
+    "Name": "gastos_corrientes_pct_condicionado",
+    "Type": "boolean"
+  },
+  {
+    "Name": "costes_entrada_pct_condicionado",
+    "Type": "boolean"
+  },
+  {
+    "Name": "costes_salida_pct_condicionado",
+    "Type": "boolean"
+  },
+  {
+    "Name": "json_origen",
+    "Type": "string"
+  },
+  {
+    "Name": "markdown_origen",
+    "Type": "string"
+  },
+  {
+    "Name": "modelo",
+    "Type": "string"
+  },
+  {
+    "Name": "campos_informados",
+    "Type": "int"
+  },
+  {
+    "Name": "isin_formato_valido",
+    "Type": "boolean"
+  },
+  {
+    "Name": "isin_duplicado_captura",
+    "Type": "boolean"
+  }
+]

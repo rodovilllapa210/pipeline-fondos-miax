@@ -1,0 +1,17 @@
+{
+  "markdown_origen": "markdown/bestinver/20261127/fondo_b_datos_fundamentales.md",
+  "modelo": "modelo-sintetico",
+  "datos": {
+    "isin": null,
+    "nombre_producto": "Fondo sintético B",
+    "nombre_clase": null,
+    "gestora": "Gestora sintética",
+    "fecha_documento": null,
+    "sri": null,
+    "periodo_mantenimiento_anios": null,
+    "gastos_corrientes_pct": null,
+    "costes_entrada_pct": null,
+    "costes_salida_pct": null
+  },
+  "verificacion_evidencias": {}
+}

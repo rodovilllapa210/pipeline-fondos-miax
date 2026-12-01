@@ -33,6 +33,16 @@ locals {
       escribe     = "extraction"
       usa_llm     = true
     }
+    athena_data_layer = {
+      repositorio = "athena-data-layer-miax-14"
+      funcion     = "pipeline-fondos-publicacion"
+      descripcion = "Etapa 4: publica capturas completas en Parquet y registra particiones Glue"
+      memoria     = 1024
+      timeout     = 180
+      lee         = ["extraction"]
+      escribe     = "curated/fondos"
+      usa_llm     = false
+    }
   }
 
   cuenta = data.aws_caller_identity.actual.account_id
