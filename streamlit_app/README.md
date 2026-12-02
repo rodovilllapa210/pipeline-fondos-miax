@@ -4,6 +4,10 @@ Dashboard académico Streamlit para el contrato `pipeline_fondos.fondos_kid`. Le
 con boto3 en `eu-west-3`, catálogo `AwsDataCatalog` y workgroup `pipeline-fondos`.
 No modifica el pipeline, no necesita API adicional ni utiliza Bedrock.
 
+La aplicación está desplegada en EC2 y validada con datos reales; el estado y alcance
+de las comprobaciones están en [Validación](../docs/validacion.md). La URL de entrega
+se facilita separadamente al profesor. El acceso HTTP público es temporal.
+
 ## Funcionalidades
 
 - Resumen dinámico de KID, fuentes, SRI medio, cobertura de los diez campos, distribución
@@ -81,7 +85,9 @@ terraform -chdir=terraform_streamlit validate
 Las pruebas bloquean AWS y las conexiones externas y permiten únicamente loopback para
 asyncio/AppTest en Windows. Comprueban consulta/paginación, tipos, errores/cancelación,
 capturas, indicadores, filtros, exportación, navegación y reutilización de caché.
-No se repiten las suites anteriores. La comprobación de servicio HTTP usa solo la demo.
+La comprobación HTTP local original usó la demo; el acceso público con datos reales y
+el arranque automático tras reinicio EC2 se validaron después. Esta actualización de
+documentación no repite pruebas ni ejecuta AWS.
 No hay Dockerfile: esta carpeta no se incorpora como quinta Lambda al CI/CD.
 
 [Despliegue, variables y retirada de recursos](DESPLIEGUE.md).

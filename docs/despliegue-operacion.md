@@ -1,57 +1,52 @@
 # Despliegue y operación
 
-## Infraestructura
+## Estado y separación de recursos
 
-Región AWS: eu-west-3.
+Región del proyecto: eu-west-3. Pipeline, capa analítica y dashboard están desplegados;
+las comprobaciones comunicadas para el cierre están en [Validación](validacion.md).
+Esta actualización documental no ejecuta comandos AWS ni modifica infraestructura.
 
-Terraform gestiona los recursos del pipeline y utiliza un backend
-remoto S3 con versionado y bloqueo del estado.
+| Raíz | Gestión | Clave de estado S3 |
+|---|---|---|
+| terraform/ | Cuatro Lambda, Step Functions, S3, Glue, Athena y Scheduler | pipeline-fondos/terraform.tfstate |
+| terraform_streamlit/ | EC2, security group y rol de Fund Intelligence | fund-intelligence/terraform.tfstate |
 
-El bootstrap IAM y los recursos de estado deben estar configurados
-antes del primer despliegue.
+El backend del pipeline está definido en su configuración. La raíz web recibe el bucket
+de estado existente al inicializarse y mantiene otra clave. Mantener el bloqueo y versionado
+del estado. Versionar los archivos `.terraform.lock.hcl` y excluir las variables reales de Git.
 
-La cuarta etapa Parquet/Glue/Athena requiere un bootstrap IAM adicional antes del
-workflow. Sus permisos, comandos propuestos de despliegue y carga histórica están en
+Usar siempre -chdir con la raíz correcta y revisar cuenta, región, backend y plan.
+**No ejecutar terraform destroy en terraform/ para parar o retirar el dashboard.**
+La pausa normal de la demostración consiste en detener EC2, conservando el pipeline.
+
+## CI/CD del pipeline
+
+El workflow .github/workflows/deploy.yaml se inicia manualmente sobre main y usa
+OIDC con el rol indicado por la variable de repositorio AWS_DEPLOY_ROLE_ARN.
+Prepara repositorios ECR, calcula etiquetas por SHA de cambios en cada etapa o common/,
+construye solo imágenes inexistentes y aplica infraestructura si se marca
+desplegar_infraestructura.
+
+Con esa opción desmarcada puede preparar ECR y construir imágenes, pero no actualiza
+Lambda ni Step Functions. El refuerzo de exclusiones de PR #7 está en Git; no se han
+reconstruido las imágenes desplegadas para incorporarlo.
+
+Los permisos de despliegue y su bootstrap están descritos en
 [athena_data_layer/DESPLIEGUE.md](../athena_data_layer/DESPLIEGUE.md).
-
-## CI/CD
-
-Workflow: .github/workflows/deploy.yaml
-
-El despliegue se inicia manualmente desde GitHub Actions,
-utilizando la rama main y autenticación OIDC.
-
-| Fase | Acción |
-|---|---|
-| Preparar | Calcular etiquetas y verificar imágenes ECR |
-| Construir | Construir únicamente imágenes inexistentes |
-| Aplicar | Ejecutar Terraform plan y apply |
-
-Las imágenes se etiquetan mediante el SHA de los commits
-que afectan a cada etapa.
-
-La variable de repositorio AWS_DEPLOY_ROLE_ARN identifica
-el rol autorizado para el despliegue.
-
-Con desplegar_infraestructura desmarcado, el workflow puede preparar
-ECR y construir imágenes, pero no actualiza las Lambda ni Step Functions.
-
-## Verificación Terraform
-
-Con el backend inicializado y las etiquetas de imagen actualizadas:
-
-```powershell
-terraform -chdir=terraform validate
-terraform -chdir=terraform plan -no-color
-```
-
-El resultado esperado tras un despliegue satisfactorio es No changes.
+La raíz web se administra por separado; no pertenece a este workflow.
+Su [guía EC2](../streamlit_app/DESPLIEGUE.md) contiene variables, instalación y retirada.
 
 ## Ejecución de Step Functions
 
-Máquina de estados: pipeline-fondos.
+La máquina pipeline-fondos admite estos modos:
 
-Ejemplo de entrada para procesamiento completo:
+| Modo | Inicio y recorrido |
+|---|---|
+| completo | Descarga, Markdown/OCR, extracción y publicación |
+| desde_pdf | PDF almacenados, Markdown/OCR, extracción y publicación |
+| desde_markdown | Markdown almacenados, extracción y publicación |
+
+Entrada de ejemplo para una captura nueva:
 
 ```json
 {
@@ -63,63 +58,104 @@ Ejemplo de entrada para procesamiento completo:
 }
 ```
 
-Ejemplo de recuperación desde PDF:
+Para Azvalor, usar prefijo=azvalor. Los modos de recuperación requieren claves
+explícitas de PDF o Markdown. Ejemplo desde Markdown:
 
 ```json
 {
-  "modo": "desde_pdf",
+  "modo": "desde_markdown",
   "bucket": "BUCKET_DATOS",
   "prefijo": "bestinver",
   "fecha": "AAAAMMDD",
-  "claves": [
-    "download/bestinver/AAAAMMDD/fondo_datos_fundamentales.pdf"
-  ]
+  "claves": ["markdown/bestinver/AAAAMMDD/fondo_datos_fundamentales.md"]
 }
 ```
 
-El modo desde_markdown utiliza claves equivalentes de la capa markdown
-con extensión .md.
+Sustituir los marcadores por datos del entorno. Si se pretende publicar la captura,
+incluir todas sus claves: un lote parcial puede finalizar con omisión explícita de
+publicación. No confundir SUCCEEDED con documentos o inferencias nuevos; comprobar
+extraidos, omitidos, fallos y publicacion.
 
-Sustituir los valores de ejemplo por los correspondientes al entorno.
+## Arranque y parada de Fund Intelligence
 
-Las ejecuciones pueden iniciarse desde la consola AWS o mediante AWS CLI.
+Los siguientes comandos PowerShell son instrucciones para el operador autorizado,
+desde la raíz del repositorio. Requieren AWS CLI configurada; no contienen credenciales
+ni identificadores reales.
 
-## Recuperación de errores
+Obtener la instancia desde el estado independiente:
 
-| Error | Acción |
+```powershell
+$idDashboard = terraform -chdir=terraform_streamlit output -raw instance_id
+```
+
+Arrancar la instancia y esperar:
+
+```powershell
+aws ec2 start-instances --region eu-west-3 --instance-ids $idDashboard
+aws ec2 wait instance-running --region eu-west-3 --instance-ids $idDashboard
+```
+
+Obtener la IP pública actual después del arranque:
+
+```powershell
+$ipDashboard = aws ec2 describe-instances --region eu-west-3 --instance-ids $idDashboard --query 'Reservations[0].Instances[0].PublicIpAddress' --output text
+"http://{0}:8501" -f $ipDashboard
+```
+
+La IP puede cambiar al detener/arrancar. No confiar en una IP guardada ni en un output
+Terraform sin refrescar. La URL de entrega se comunicará separadamente al profesor.
+
+systemd habilita fund-intelligence.service al instalar la aplicación y lo inicia
+automáticamente al arrancar EC2; el servicio también reinicia Streamlit ante fallos.
+El estado de instancia running puede preceder a la disponibilidad de la aplicación.
+Comprobar por SSH en la instancia:
+
+```bash
+sudo systemctl status fund-intelligence --no-pager
+curl --fail http://127.0.0.1:8501/_stcore/health
+sudo journalctl -u fund-intelligence -n 100 --no-pager
+```
+
+Para pausar la demostración:
+
+```powershell
+aws ec2 stop-instances --region eu-west-3 --instance-ids $idDashboard
+aws ec2 wait instance-stopped --region eu-west-3 --instance-ids $idDashboard
+```
+
+No deshabilitar el servicio systemd al pausar EC2 si debe arrancar automáticamente
+en la siguiente sesión. La retirada definitiva de la raíz web requiere revisar su
+plan y sus recursos; no afecta al estado del pipeline.
+
+## Recuperación y monitorización
+
+| Error | Revisión |
 |---|---|
-| EntradaInvalida | Revisar modo y parámetros |
-| DescargaIncompleta | Revisar scraping y disponibilidad |
-| ConversionIncompleta | Revisar PDF y logs de conversión |
-| ExtraccionIncompleta | Revisar Markdown y extracción |
-| PublicacionIncompleta | Revisar captura, escritura condicional y partición Glue |
+| EntradaInvalida | Modo, bucket, fuente, fecha y claves |
+| DescargaIncompleta | Disponibilidad de la web y fallos de descarga |
+| ConversionIncompleta | PDF y logs de conversión |
+| ExtraccionIncompleta | Markdown, permisos y respuesta del modelo |
+| PublicacionIncompleta | Completitud, conflictos S3 y partición Glue |
 
-Los resultados correctos permanecen en S3 y pueden reutilizarse
-en ejecuciones posteriores.
+Los resultados correctos se conservan en S3 para recuperación. Si solo falló Glue,
+repetir la publicación de la misma captura permite registrar el Parquet existente;
+no sustituir el procedimiento por una copia directa de archivos.
 
-## Monitorización
+Consultar el historial de Step Functions y los grupos con prefijo
+`/aws/lambda/pipeline-fondos-` y sufijos `descarga`, `markdown`, `extraccion` y
+`publicacion`, con retención configurada de siete días.
+El servicio web registra en journald. No publicar logs con rutas o identificadores
+del entorno.
 
-Historial de ejecuciones disponible en Step Functions.
+## Programación y costes
 
-Grupos de logs CloudWatch:
+El Scheduler está deshabilitado; su programación configurada es el día 15 de cada
+mes a las 09:00, Europe/Madrid, para la fuente definida en Terraform (Bestinver por defecto). No equivale
+a una programación activa de ambas gestoras.
 
-- /aws/lambda/pipeline-fondos-descarga
-- /aws/lambda/pipeline-fondos-markdown
-- /aws/lambda/pipeline-fondos-extraccion
-- /aws/lambda/pipeline-fondos-publicacion (tras desplegar la cuarta etapa)
-
-Retención configurada: 7 días.
-
-## Control de costes
-
-- Reutilización de resultados existentes.
-- Selección exclusiva de KID para procesamiento posterior.
-- Construcción selectiva de imágenes.
-- Scheduler deshabilitado durante las pruebas.
-- Concurrencia limitada de conversión documental.
-
-La programación definida corresponde al día 15 de cada mes a las
-09:00, zona horaria Europe/Madrid.
-
-No habilitar el Scheduler ni ejecutar nuevos lotes sin comprobar
-previamente el presupuesto disponible.
+Detener EC2 reduce el consumo de cómputo, pero no elimina el disco EBS ni los costes
+residuales de S3, ECR, logs y almacenamiento/versiones del estado Terraform.
+Mientras esté encendida, la instancia y su IPv4 pública pueden generar costes;
+las consultas Athena y nuevas inferencias también consumen presupuesto.
+El límite de 100 MiB del workgroup se aplica a cada consulta, no al gasto total.
+Mantener Scheduler deshabilitado y revisar el presupuesto antes de nuevas capturas.

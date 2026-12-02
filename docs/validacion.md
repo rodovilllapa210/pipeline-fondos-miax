@@ -1,117 +1,118 @@
 # Validación y resultados
 
-## Metodología Data Quality
+## Alcance del cierre
 
-El script utils/validar_extracciones.py realiza una evaluación
-determinista e independiente del modelo generativo.
+Las cifras de esta página corresponden a las ejecuciones y comprobaciones reales
+comunicadas para el cierre del 02/12/2026. La actualización documental no las repite
+ni realiza consultas nuevas a AWS.
 
-Controles implementados:
+## Capturas analíticas publicadas
 
-- Integridad y lectura de documentos.
-- Validación de ISIN mediante algoritmo Luhn.
-- Detección de duplicados.
-- Tipos y rangos de valores.
-- Tratamiento de campos nulos.
-- Correspondencia textual de evidencias.
-- Normalización Unicode, HTML y espacios.
-- Advertencias sobre costes condicionados.
+| Fuente | Fecha de captura | KID publicados |
+|---|---|---:|
+| Bestinver | 20261130 | 22 |
+| Azvalor | 20261201 | 11 |
+| **Total** | **Dos particiones** | **33** |
 
-Ejecución local:
+Los 55 KID procesados históricamente son 22 de Bestinver/20261127, 22 de
+Bestinver/20261130 y 11 de Azvalor/20261201. La captura Bestinver del 27/11
+pertenece al histórico procesado y no se suma a los 33 registros analíticos publicados.
+
+## Validación independiente de los 33 registros
+
+utils/validar_extracciones.py comprueba de forma determinista los JSON y Markdown,
+independientemente del modelo: estructura, tipos, rangos, formato y checksum de ISIN,
+duplicados, nulos, coincidencia de evidencias y advertencias de costes condicionados.
+Normaliza Unicode, HTML y espacios para buscar evidencias.
+
+| Indicador | Resultado |
+|---|---:|
+| Registros evaluados | 33 |
+| Campos evaluados, diez por registro | 330 |
+| Campos informados | 310 |
+| Campos nulos | 20 |
+| Cobertura | 93,94 % |
+| Informados con coincidencia textual independiente | 310/310 |
+| Documentos con advertencias de costes condicionados | 5 |
+| Campos de costes condicionados advertidos | 8 |
+
+La coincidencia textual comprueba que la evidencia figura en el documento; no
+garantiza interpretación correcta, exactitud semántica ni vigencia financiera.
+Los costes condicionados dependen del plazo, importe o supuesto descrito en su
+evidencia y de la fecha del documento. No deben presentarse como comisiones vigentes
+incondicionales.
+
+Las recuperaciones del validador independiente no sustituyen las verificaciones
+originales del extractor que se conservan en JSON y Parquet. Data Quality se ejecuta
+fuera de Step Functions. Para una revisión local con archivos autorizados:
 
 ```powershell
 python utils/validar_extracciones.py --json-dir RUTA_JSON --markdown-dir RUTA_MD --salida informe.json
 ```
 
-## Resultados Data Quality
+## Validaciones en AWS
 
-| Indicador | 27/11/2026 | 30/11/2026 |
-|---|---:|---:|
-| PDF | 37 | 37 |
-| KID | 22 | 22 |
-| Extracciones | 22 | 22 |
-| Documentos con errores detectados | 0 | 0 |
-| Documentos con advertencias | 3 | 3 |
-| ISIN válidos y únicos | 22 | 22 |
-| Campos evaluados | 220 | 220 |
-| Campos informados | 206 | 206 |
-| Campos nulos | 14 | 14 |
-| Evidencias verificadas | 206 | 206 |
-| Evidencias recuperadas por normalización | 1 | 2 |
-| Costes condicionados | 6 | 6 |
+| Fecha y escenario | Duración | Resultado comunicado |
+|---|---:|---|
+| 30/11/2026 · Bestinver, ejecución completa desde descarga | 503,096 s | 22 extracciones nuevas, sin fallos |
+| 01/12/2026 · Azvalor, procesamiento desde PDF | 258,944 s | 11 extracciones nuevas, sin fallos |
+| Consulta Athena de recuento | 1.021 ms | 33 registros, dos particiones |
+| 02/12/2026 · Step Functions, modo desde_markdown | 18,33 s | SUCCEEDED; 22 JSON reutilizados, cero extracciones nuevas, Parquet reutilizado, partición Glue existente y cero fallos |
 
-Los valores nulos corresponden exclusivamente al nombre de la clase.
+La duración de Athena corresponde a una consulta de recuento, no a la carga histórica.
+La validación final desde_markdown acredita el recorrido de reutilización de extracción
+y publicación con resultados existentes. No vuelve a ejecutar scraping ni OCR y no
+constituye una nueva ejecución completa con las cuatro etapas y documentos nuevos
+después de integrar Athena.
 
-Los costes condicionados no deben interpretarse como comisiones
-incondicionales vigentes. En Bonos Institucional III, el periodo
-documentado había vencido en la fecha de ambas capturas.
+Fund Intelligence se validó públicamente con datos reales y filtros funcionales.
+También se comprobó el reinicio de EC2 y el arranque automático de Streamlit mediante
+systemd. La dirección pública se facilita fuera del repositorio.
 
-## Pruebas unitarias
+## Antecedentes de validación
 
-Seis pruebas superadas:
+Antes de integrar Athena se registraron siete escenarios funcionales AWS: rechazo
+de modo inválido y entrada incompleta, reutilización de Markdown y PDF, reutilización
+de 22 KID, Markdown ausente y ejecución completa desde cero; resultado 7/7.
+La reutilización desde PDF de 22 documentos tardó 3,572 s sin nuevas inferencias.
+Estos recorridos tienen trabajos distintos; sus tiempos no constituyen un benchmark
+comparable.
 
-- Reutilización de JSON existente.
-- Extracción de JSON nuevo.
-- Sobrescritura explícita.
-- Markdown inexistente.
-- Error de Bedrock.
-- Reutilización de la instancia del modelo.
+La comparación histórica de las dos capturas Bestinver usó 22 pares de Markdown
+con SHA-256 idénticos: coincidieron 219/220 valores exactamente y 220/220 al ignorar
+capitalización; los 110 campos numéricos coincidieron. Las evidencias coincidieron
+exactamente en 202/206 casos, aunque todas superaron la comprobación textual.
+Estos resultados pertenecen a esas dos capturas y no se extrapolan a toda la muestra.
 
-## Pruebas funcionales AWS
+Se conservan los resultados previos de seis pruebas unitarias del extractor.
+En el refuerzo de PR #7 se ejecutaron solo las 85 pruebas de Azvalor afectadas,
+todas satisfactorias, además de git diff --check y revisión de secretos de los cambios.
+No se repiten suites ni validaciones AWS durante este cierre documental.
 
-| Prueba | Escenario | Resultado |
-|---|---|---|
-| P1 | Modo inválido | OK: fallo controlado |
-| P2 | Entrada incompleta | OK: fallo controlado |
-| P3 | Markdown existente | OK |
-| P4 | PDF existente | OK |
-| P5 | Reutilización de 22 KID | OK |
-| P6 | Markdown inexistente | OK: fallo controlado |
-| P7 | Pipeline completo desde cero | OK |
+## Seguridad
 
-Resultado: 7/7 escenarios superados.
+La auditoría estática realizada antes del refuerzo final revisó 31 commits, cinco
+etiquetas, 96 rutas históricas y 165 versiones únicas de archivos, incluidas versiones
+eliminadas y metadatos Git. Se utilizó Git y Python al no estar disponible Gitleaks.
+No se detectaron credenciales privadas; una revisión estática no garantiza la ausencia
+absoluta de secretos desconocidos ni certifica la configuración real de la cuenta.
 
-## Rendimiento
+PR #7 reforzó .gitignore y .dockerignore para claves, credenciales, variantes .env,
+secrets.toml, estados, planes, variables reales Terraform y temporales; mantuvo plantillas
+y archivos .terraform.lock.hcl. Sustituyó tres parámetros securitytoken de Morningstar
+por valores sintéticos en los fixtures actuales, conservando los enlaces.
+Se comprobó estáticamente que las fuentes de los cuatro Dockerfiles seguían disponibles.
 
-| Ejecución | Documentos | Duración |
-|---|---:|---:|
-| Pipeline completo P7 | 22 KID | 503,096 s |
-| Reutilización desde PDF P5 | 22 KID | 3,572 s |
-
-P7 generó 22 nuevas extracciones sin fallos.
-P5 reutilizó 22 resultados sin nuevas inferencias.
-
-La reducción de tiempo observada fue del 99,29 %.
-Los recorridos no son equivalentes, por lo que la comparación
-no constituye un benchmark controlado.
-
-## Estabilidad de las extracciones
-
-Se compararon dos capturas independientes de los mismos 22 KID.
-
-Los 22 pares de Markdown presentaron hashes SHA-256 idénticos.
-
-| Indicador | Resultado |
-|---|---:|
-| Coincidencia exacta de campos | 219/220 (99,55 %) |
-| Coincidencia ignorando capitalización | 220/220 (100 %) |
-| Coincidencia de valores numéricos | 110/110 (100 %) |
-| Valores nulos coincidentes | 14/14 |
-| Coincidencia exacta de evidencias | 202/206 (98,06 %) |
-| Documentos con campos idénticos | 21/22 |
-
-La única discrepancia de valores fue CLASE B frente a Clase B.
-
-Las cuatro diferencias entre evidencias correspondieron a la selección
-de fragmentos distintos del mismo texto, sin modificar el valor extraído.
-
-Todas las evidencias superaron los controles textuales de Data Quality.
+No se reescribió el historial: conserva identificadores técnicos, metadatos personales
+y valores originales. El refuerzo preventivo está publicado en Git, sin reconstrucción
+de las imágenes desplegadas. HTTP público se limita a la demostración temporal.
 
 ## Limitaciones
 
-La evaluación demuestra consistencia observada y trazabilidad textual,
-pero no certifica exactitud semántica absoluta.
-
-No se dispone de un ground truth humano exhaustivo.
-La muestra comprende dos capturas y una gestora.
-
-Data Quality se ejecuta de forma independiente de Step Functions.
+- Solo dos gestoras y un volumen documental limitado: 33 registros publicados.
+- Las fechas de vigencia y los costes condicionados requieren interpretación documental.
+- La verificación textual no es una validación financiera exhaustiva ni un ground truth humano.
+- La completitud analítica depende de los PDF almacenados; no demuestra por sí sola la cobertura de toda la web.
+- La reutilización por nombre no detecta automáticamente documentos cambiados dentro de la misma fecha.
+- HTTP temporal y despliegue Streamlit independiente del CI/CD del pipeline.
+- No se ha realizado una nueva ejecución completa con las cuatro etapas y documentos nuevos tras integrar Athena.

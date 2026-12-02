@@ -1,8 +1,11 @@
-# Despliegue EC2 independiente (propuesto; no ejecutado)
+# Despliegue EC2 independiente
 
-Requiere revisión humana y autorización para crear recursos. Esta raíz no modifica
-`terraform/`, el rol OIDC, GitHub Actions ni el Scheduler. Se utiliza una identidad
-administrativa local ya autorizada, sin guardar credenciales en Terraform o en archivos.
+El dashboard está desplegado y se validaron el acceso público con datos reales,
+los filtros y el arranque automático tras reiniciar EC2; véase
+[Validación](../docs/validacion.md). Esta raíz no modifica `terraform/`, el rol OIDC,
+GitHub Actions ni el Scheduler. Crear o actualizar recursos requiere revisión y una
+identidad administrativa autorizada, sin guardar credenciales en Terraform o archivos.
+Los comandos siguientes son procedimientos operativos; no se ejecutan en este cierre.
 
 ## Información que debe aportar el operador
 
@@ -19,7 +22,7 @@ administrativa local ya autorizada, sin guardar credenciales en Terraform o en a
 `region`, `instance_type`, `bucket`, `database`, `table` y `workgroup` tienen valores
 por defecto documentados en `variables.tf`. Mantener el contrato Athena validado.
 
-## Recursos y permisos preparados
+## Recursos y permisos
 
 EC2 Amazon Linux 2023 x86_64, AMI seleccionada en el momento del despliegue mediante el
 parámetro público SSM de AWS. Instancia `t3.small` (2 GiB), disco gp3 cifrado de 12 GiB
@@ -40,7 +43,7 @@ HTTP público es temporal y sirve exclusivamente para la presentación académic
 secretos ni documentos sensibles. Para producción se requiere HTTPS y revisar acceso,
 operación y costes. No incluir cookies de autenticación ni información privada en esta demo.
 
-## Desplegar, solo tras aprobación
+## Reproducir el despliegue, solo tras aprobación
 
 Desde la raíz del repositorio, después de revisar los cambios y hacer el commit:
 
@@ -75,7 +78,7 @@ ssh -i $claveSSH "ec2-user@$ipDashboard"
 ```
 
 Revisar la huella SSH por un canal de confianza; no deshabilitar su comprobación.
-En la sesión Linux (no ejecutado por Codex):
+En la sesión Linux de instalación o actualización:
 
 ```bash
 sudo cloud-init status --wait
@@ -102,24 +105,20 @@ no proporciona rollback automático si falla la instalación. Consultar logs por
 sudo journalctl -u fund-intelligence -n 100 --no-pager
 ```
 
-La URL prevista es `http://IP_PUBLICA:8501`, obtenida con `terraform output -raw public_url`.
-No hay URL pública real hasta desplegar. La IP puede cambiar tras detener y arrancar la EC2.
-Comprobar el primer acceso real a Athena, métricas y exportación con los permisos propuestos;
-las pruebas locales no sustituyen esa validación.
+La URL tiene el formato `http://IP_PUBLICA:8501` y se facilita separadamente al profesor.
+La IP puede cambiar al detener/arrancar; para obtener la dirección actual usar el
+procedimiento de [arranque y parada](../docs/despliegue-operacion.md#arranque-y-parada-de-fund-intelligence),
+sin confiar en un output Terraform almacenado antes del reinicio. Tras una actualización,
+comprobar acceso, indicadores y exportación; las pruebas locales no sustituyen esa revisión.
 
 ## Detener y retirar después de la presentación
 
-Con aprobación para esas operaciones, detener primero el servicio por SSH:
+Para una pausa temporal, seguir el [procedimiento EC2](../docs/despliegue-operacion.md#arranque-y-parada-de-fund-intelligence)
+sin deshabilitar systemd: la aplicación debe volver a arrancar con la instancia.
+Solo para una retirada definitiva autorizada, deshabilitar el servicio por SSH:
 
 ```bash
 sudo systemctl disable --now fund-intelligence
-```
-
-Para pausar la EC2, desde PowerShell con la identidad administrativa:
-
-```powershell
-$idDashboard = terraform -chdir=terraform_streamlit output -raw instance_id
-aws ec2 stop-instances --region eu-west-3 --instance-ids $idDashboard
 ```
 
 Detener no elimina el disco ni equivale a eliminar todos los costes. Para retirar los
@@ -132,4 +131,5 @@ terraform -chdir=terraform_streamlit destroy
 No ejecutar destroy en `terraform/`. La retirada no borra el bucket compartido, catálogo,
 workgroup, documentos ni los resultados Athena ya escritos en el bucket. Esos resultados
 se gestionan aparte por el responsable; no ampliar el rol EC2 para borrarlos.
-El backend y su historial de estado también se conservan. No se han ejecutado estos comandos.
+El backend y su historial de estado también se conservan. Esta actualización documental
+no ejecuta operaciones de parada ni de retirada.
