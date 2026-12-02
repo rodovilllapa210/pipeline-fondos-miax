@@ -151,7 +151,11 @@ activemq-data/
 
 # Environments
 .env
+.env.*
+*.env
+*.env.*
 .envrc
+.envrc.*
 .venv
 env/
 venv/
@@ -220,15 +224,73 @@ marimo/_lsp/
 __marimo__/
 
 # Streamlit
-.streamlit/secrets.toml
+secrets.toml
+secrets.toml.*
+
+# Claves privadas y credenciales locales (incluidas las exportaciones de IAM)
+*.pem
+*.ppk
+*.key
+*.openssh
+id_rsa
+id_dsa
+id_ecdsa
+id_ecdsa_sk
+id_ed25519
+id_ed25519_sk
+identity
+ssh_host_*_key
+.ssh/
+.aws/
+.boto
+.s3cfg
+credentials
+credentials.*
+aws_credentials*
+*accessKeys.csv
+*access_keys.csv
+*_credentials.csv
+*_credentials.json
+
+# Temporales y copias de seguridad que pueden contener credenciales
+*.tmp
+*.temp
+*.bak
+*.backup
+*.old
+*.orig
+*.rej
+*.swp
+*.swo
+*~
+.#*
 
 # PDFs descargados
 descargas/
 
 # Terraform
-terraform/.terraform/
-terraform/*.tfstate
-terraform/*.tfstate.*
-terraform/*.tfplan
-terraform/imagenes.auto.tfvars.json
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfplan.*
+*.plan
+*.plan.*
+plan.out
+tfplan
+tfplan.*
+*.tfvars
+*.tfvars.json
+*.hcl.local
+crash.log
+crash.*.log
+
+# Mantener las plantillas sin secretos y los bloqueos reproducibles de Terraform
+!*.example
+!*.example.*
+!*.sample
+!*.sample.*
+!*.template
+!*.template.*
+!.terraform.lock.hcl
 
