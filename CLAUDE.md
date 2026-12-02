@@ -4,23 +4,27 @@ Guía para Claude Code en este repositorio.
 
 ## Proyecto
 
-Pipeline para descargar y extraer información de los KID (Documento de Datos Fundamentales) y fichas de fondos de inversión. Proyecto del curso MIAX 2026. Ver `README.md` para el detalle de cada etapa.
+Fund Intelligence: adquisición de KID de Bestinver y Azvalor, extracción, publicación
+Parquet/Glue y consulta Athena desde Streamlit en EC2. Proyecto del curso MIAX 2026.
+Ver `README.md` y `docs/` para arquitectura, operación y resultados del cierre v1.0.0.
 
 ## Entorno
 
-- Windows, Python 3.14, entorno virtual en `venv/` (no se versiona).
-- Dependencias en `requirements.txt`. Si añades una librería, añádela ahí.
+- Entorno local Windows con Python 3.13 para las validaciones documentadas y entorno virtual en `.venv/` o `venv/` (no se versionan). Las imágenes Lambda fijan su propia versión de Python en cada Dockerfile.
+- Dependencias generales en `requirements.txt` y específicas en cada etapa o en `streamlit_app/requirements.txt`.
 - Ejecutar scripts desde la raíz del repo: `python <carpeta>/<script>.py`. Los scripts añaden la raíz al `sys.path` para importar `common`.
 
 ## Estructura
 
-- `common/almacenamiento_s3.py`: código compartido (rutas del bucket, lectura/escritura en S3). Todo acceso a S3 pasa por aquí.
-- `webscrapper/descargar_kids_bestinver.py`: etapa 1, scraping de los PDFs de Bestinver (datos fundamentales y ficha del fondo).
+- `common/almacenamiento_s3.py`: almacenamiento compartido de las etapas documentales. Publicación analítica y consulta tienen sus propios adaptadores AWS.
+- `webscrapper/descargar_kids_bestinver.py` y `descargar_kids_azvalor.py`: etapa 1, scraping; `webscrapper/app.py` selecciona la gestora.
 - `pdf_markdown/pdf_a_markdown.py`: etapa 2, conversión de PDF a Markdown.
 - `structured_output/extractor_kid.py`: etapa 3, extracción de datos del KID con un LLM.
-- Lambda: cada carpeta de etapa tiene `Dockerfile` (se construye desde la raíz: `docker build -f <carpeta>/Dockerfile .`), `requirements.txt` propio y `app.py` con el `handler`, que llama directamente a la función de la etapa (`descargar_documentos`, `convertir_pdfs`, `extraer_kids`). Cada script mantiene esa lógica en una función con parámetros que devuelve un resumen (dict serializable a JSON), y `main()` solo hace el argparse y la llama. Los errores que paran una etapa se lanzan como `alm.ErrorEtapa` (no `SystemExit`). Las etapas se encadenan: el resumen siempre incluye `bucket`, `prefijo`, `fecha`, `claves` (claves de S3 que deja listas para la siguiente) y `fallos`, cada etapa acepta `claves` de la anterior como entrada, y el `handler` lee el evento con `alm.evento_lambda(event)`. Si una etapa añade un parámetro, añádelo a la función, al argparse y al `handler`; si añade una librería, también al `requirements.txt` de la etapa.
-- Infraestructura: **toda** la infraestructura de AWS se gestiona con Terraform en `terraform/` (no crear ni cambiar recursos a mano ni con la CLI). Las etapas están en `local.etapas` (`terraform/etapas.tf`, clave = carpeta de la etapa); la máquina de Step Functions que las encadena, en `terraform/step_functions.tf`. Una etapa nueva se añade en ambos. Los roles y políticas se nombran `pipeline-fondos-*` (el rol de despliegue solo tiene permisos IAM sobre ese prefijo). La etiqueta de cada imagen la genera `terraform/etiquetas_imagen.sh` (SHA del último commit que cambió la carpeta de la etapa o `common/`). El workflow `.github/workflows/deploy.yaml` crea los repositorios ECR, construye las imágenes que faltan y hace `terraform apply`. Comprobar los cambios con `terraform fmt`, `terraform validate` y `terraform plan`; no hacer `apply` salvo que se pida.
-- Almacenamiento: los PDFs se suben a S3, bucket `curso-miax-pipeline-fondos`, con claves `download/<gestora>/<AAAAMMDD>/<slug>_<tipo>.pdf`; los Markdown van a `markdown/...` (`.md`) y los JSON extraídos a `extraction/...` (`.json`), con la misma ruta (`boto3`, credenciales estándar de AWS). `descargas/` queda en `.gitignore` por si se guarda algo en local.
+- `athena_data_layer/`: etapa 4, publicación Parquet y registro de particiones Glue. Conserva el resumen de extracción y añade `publicacion` con resultado y fallos propios.
+- Lambda: las cuatro carpetas de etapa tienen `Dockerfile`, `requirements.txt` y `app.py`. Las imágenes se construyen desde la raíz (`docker build -f <carpeta>/Dockerfile .`). Mantener compatibles `bucket`, `prefijo`, `fecha`, `claves` y `fallos`; Step Functions encadena los resúmenes y comprueba los fallos de cada etapa.
+- Infraestructura: dos raíces Terraform independientes. `terraform/` gestiona el pipeline y su CI/CD OIDC; `terraform_streamlit/` gestiona EC2 y su rol de consulta. Usar siempre `-chdir` y el estado correcto; no ejecutar `destroy` en el pipeline para retirar la web. Las etapas están en `terraform/etapas.tf` y su orquestación en `terraform/step_functions.tf`. La etiqueta de cada imagen procede de `terraform/etiquetas_imagen.sh`; el workflow manual `.github/workflows/deploy.yaml` construye selectivamente y aplica si se marca `desplegar_infraestructura`. No hacer `apply` salvo que se pida; el procedimiento de operación está en `docs/despliegue-operacion.md`.
+- `streamlit_app/`: dashboard independiente en EC2 con systemd, sin Dockerfile ni integración en el CI/CD del pipeline. No es una quinta Lambda.
+- Almacenamiento: bucket privado configurado por entorno; PDF en `download/<gestora>/<AAAAMMDD>/`, Markdown en `markdown/...`, JSON en `extraction/...` y Parquet en `curated/fondos/...`. Las aplicaciones usan roles IAM sin credenciales permanentes. `descargas/` queda en `.gitignore` para las copias locales.
 
 ## Convenciones
 

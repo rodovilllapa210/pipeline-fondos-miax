@@ -1,17 +1,19 @@
-# Despliegue y carga histórica (comandos propuestos, no ejecutados)
+# Despliegue y carga histórica
 
-Región `eu-west-3`; bucket privado `miax14-pipeline-fondos`. Requiere revisión humana,
-integración en main y autorización de despliegue. No se ha comprobado el estado real
-de Glue/Athena ni la configuración externa del rol OIDC.
+Región `eu-west-3`; bucket privado `miax14-pipeline-fondos`. La capa analítica está
+desplegada y las dos capturas están publicadas. Los resultados comunicados para el cierre
+figuran en [Validación](../docs/validacion.md). Los comandos de esta guía sirven para
+operación o reproducción autorizadas; no se ejecutan durante la actualización documental.
 
 ## Bootstrap previo al workflow
 
-El rol OIDC actual no puede darse permisos nuevos. Un operador autorizado debe
+El rol OIDC no puede darse permisos nuevos. Si se reproduce el despliegue en otro entorno,
+un operador autorizado debe
 actualizar `pipeline-fondos-despliegue` y crear/asociar la política separada
 `pipeline-fondos-despliegue-athena` al rol configurado en `var.rol_despliegue`.
 La separación evita ampliar indefinidamente una única política de IAM.
 
-La política existente incorporará el nuevo ECR y `iam:PassRole` del rol de publicación,
+La política existente contempla el ECR y `iam:PassRole` del rol de publicación,
 además de lectura de la política nueva. La política adicional permite exclusivamente:
 
 - Crear y mantener `pipeline-fondos-publicacion-lambda`, incluida su política inline.
@@ -24,8 +26,8 @@ No se concede al rol OIDC capacidad de crear versiones de sus políticas ni de a
 políticas adicionales. Cambios futuros de estos permisos requieren de nuevo un operador.
 No se modifica el proveedor OIDC ni su relación de confianza.
 
-Después del merge, desde la raíz y con la identidad administrativa ya autorizada,
-se proponen estos comandos PowerShell (no ejecutados):
+Para reproducir el bootstrap, desde la raíz y con una identidad administrativa autorizada,
+revisar estos comandos PowerShell antes de ejecutarlos:
 
 ```powershell
 bash terraform/etiquetas_imagen.sh | Set-Content -Encoding ascii terraform/imagenes.auto.tfvars.json
@@ -44,13 +46,13 @@ no intentar sobrescribirlas ni importar recursos sin autorización.
 El script de etiquetas descubre `*/Dockerfile` y la matriz consume sus claves: la
 cuarta imagen se incorpora automáticamente sin modificar el workflow. Las etiquetas
 siguen siendo SHA de cambios en la etapa o `common/`; la construcción sigue siendo
-selectiva y `linux/amd64`. Tras el bootstrap, se propone:
+selectiva y `linux/amd64`. Tras comprobar el bootstrap, el despliegue manual es:
 
 ```powershell
 gh workflow run deploy.yaml --ref main -f desplegar_infraestructura=true
 ```
 
-Terraform añadirá ECR, Lambda de imagen x86_64, rol y logs mediante `local.etapas`,
+Terraform gestiona ECR, Lambda de imagen x86_64, rol y logs mediante `local.etapas`,
 además de la base Glue, tabla y workgroup. La Lambda tiene 1024 MiB y 180 s. El
 workgroup fuerza resultados SSE-S3 privados en `athena-results/`, propietario esperado
 de la cuenta y un límite de 100 MiB escaneados por consulta; no es un límite diario.
@@ -93,21 +95,25 @@ No se usa `--reemplazar`: un destino distinto exige inspección y autorización 
 Si solo falló Glue, repetir el mismo comando recupera el registro sin reescribir S3.
 No sustituirlo por una copia directa de archivos, que perdería las condiciones ETag.
 
-Consulta de comprobación propuesta, pendiente de ejecutar con el rol de consulta:
+Consulta de comprobación para el rol de consulta:
 
 ```powershell
 aws athena start-query-execution --region eu-west-3 --work-group pipeline-fondos --query-string file://athena_data_layer/sql/03_verificacion_capturas.sql
 ```
 
-Esperado según las capturas comunicadas: Bestinver/20261130 = 22 y Azvalor/20261201 = 11;
-total 33. Son expectativas, no resultados obtenidos por esta integración.
-Tras obtener el identificador de consulta, consultar su estado y resultados con
-`get-query-execution` y `get-query-results`. No publicar resultados financieros.
+El recuento real comunicado es Bestinver/20261130 = 22 y Azvalor/20261201 = 11,
+total 33; véase el detalle en [Validación](../docs/validacion.md).
+El comentario «pendiente de ejecutar» del archivo SQL refleja la preparación original
+del guion, no el estado de cierre documentado; su consulta no se modifica.
+En una reproducción, obtener el identificador de consulta y revisar estado y resultados
+con `get-query-execution` y `get-query-results`. No publicar documentos ni resultados
+individuales con información que no deba entregarse.
 
-## Pendiente antes de considerar validada la cuenta AWS
+## Alcance de la validación
 
-Bootstrap, despliegue, construcción de imagen, carga de ambas capturas y consulta de
-recuento no se ejecutaron. Faltan la validación real de permisos/particiones, la
-validación del flujo Step Functions en AWS y la asignación del rol de consulta.
-Las verificaciones conservadas son las originales del extractor; no se sustituyen por
-los resultados del validador independiente de Data Quality.
+La carga de ambas capturas, la consulta de recuento y la reutilización mediante Step
+Functions constan en el cierre. No se ha realizado una nueva ejecución completa con
+las cuatro etapas y documentos nuevos tras integrar Athena. Las verificaciones
+conservadas son las originales del extractor; no se sustituyen por los resultados
+del validador independiente de Data Quality. El refuerzo de PR #7 está en Git,
+sin reconstrucción de las imágenes desplegadas.

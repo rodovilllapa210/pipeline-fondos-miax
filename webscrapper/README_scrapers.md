@@ -45,7 +45,12 @@ JSON conservan el nombre y la clase. Los permisos actuales abarcan `download/*`.
   `.netrc`. La comprobación DNS previa no fija la IP de conexión: los cambios DNS
   entre comprobación y conexión requieren protección mediante restricciones de red.
 
-## Uso con acceso real (no ejecutado en esta integración)
+## Uso con acceso real
+
+La captura Azvalor del 01/12/2026 se procesó desde PDF y está publicada en la capa
+analítica. El [informe de validación](../docs/validacion.md) recoge los resultados
+comunicados. Los comandos siguientes permiten reproducir operaciones autorizadas;
+no se ejecutan durante este cierre documental.
 
 ```powershell
 .\.venv\Scripts\python.exe webscrapper/descargar_kids_azvalor.py --bucket <bucket> --fecha 20261201
@@ -56,7 +61,7 @@ JSON conservan el nombre y la clase. Los permisos actuales abarcan `download/*`.
 y el manifiesto local tiene hash, tamaño y fecha de descarga nulos; no debe pasarse
 como resultado de descarga al pipeline.
 
-## Pruebas y validación pendiente
+## Pruebas y alcance de la validación
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest webscrapper/tests -v
@@ -66,21 +71,25 @@ git diff --check
 ```
 
 HTTP, DNS, S3, conversión y modelo están simulados, con bloqueos de conexiones externas.
-Los fixtures se analizan como HTML inerte. El menú guardado contiene **11 fichas en
-alcance: 5 fondos y 6 SICAV**, de las cuales 5 son clases de Luxemburgo; no son 11 PDF
-reales validados. El escenario reducido original tiene 4 fichas: ahora visita y descarga
+Los fixtures se analizan como HTML inerte y sus parámetros Morningstar son sintéticos
+desde PR #7. El menú guardado contiene **11 fichas en alcance: 5 fondos y 6 SICAV**,
+de las cuales 5 son clases de Luxemburgo; las pruebas de fixtures no validan PDF reales.
+El escenario reducido original tiene 4 fichas: ahora visita y descarga
 solo 2, excluyendo ambas de pensiones. Se prueban clases, colisiones, manifiesto/hash,
 errores y el paso simulado a Markdown y extracción.
 
 La aportación original comunicaba 13 KID y cinco documentos de Luxemburgo «Print To
 PDF» sin texto. Son resultados previos del compañero, con el alcance anterior, no
-reproducidos aquí. No se afirma que Azvalor esté desplegado en AWS.
-Quedan pendientes, con autorización específica, capturas reales, integridad mediante
-`utils/validar_pdfs.py`, OCR de Luxemburgo y comprobación de ISIN y evidencias literales.
+reproducidos aquí. El cierre registra posteriormente 11 extracciones reales de Azvalor
+desde PDF, sin fallos, y la validación independiente de las capturas publicadas.
+Ese resultado no convierte las pruebas simuladas en una certificación exhaustiva
+de integridad de cada PDF ni de cobertura de toda la web.
 La cabecera `%PDF` no detecta truncamiento, corrupción interna, cifrado, ausencia de
 páginas ni legibilidad; SHA-256 identifica bytes, no certifica integridad semántica.
 No se añaden dependencias al contenedor. Docker copia ambos scrapers y mantiene Python
-3.14; las pruebas locales usan Python 3.13. No se ha construido la imagen.
+3.14; las pruebas locales usan Python 3.13. El refuerzo preventivo de PR #7 está en Git,
+sin reconstrucción de las imágenes desplegadas. Sus 85 pruebas de Azvalor pasaron;
+no se repiten durante este cierre documental.
 
 ## Idempotencia: limitación existente
 

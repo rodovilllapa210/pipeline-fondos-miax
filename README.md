@@ -1,186 +1,130 @@
-# Pipeline de datos de fondos de inversión
+# Fund Intelligence — cierre v1.0.0
 
 **XIV Máster en Inteligencia Artificial y Computación Cuántica — Instituto BME**
 
-Taller de Puesta en Producción | Diciembre 2026
+Taller de Puesta en Producción | Diciembre de 2026
 
-## 1. Objetivo
+Proyecto académico para adquirir KID de Bestinver y Azvalor, extraer diez campos
+financieros con evidencias y consultarlos en un dashboard. El pipeline de datos es
+serverless; la aplicación web Streamlit se ejecuta por separado en EC2.
+Este es el cierre documental de v1.0.0; la etiqueta todavía no se ha publicado.
 
-Automatizar la adquisición, extracción, almacenamiento y consulta de
-información financiera contenida en los documentos de datos fundamentales
-(KID) de fondos de inversión mediante una arquitectura serverless en AWS.
-
-El sistema utiliza modelos generativos con salida estructurada y evidencias
-documentales verificables.
-
-## 2. Arquitectura
+## Arquitectura
 
 ```mermaid
 flowchart TD
-    A[Bestinver] --> B[Lambda Scraper]
-    B --> C[(S3 - PDF)]
-    C --> D[Lambda PDF a Markdown]
-    D --> E[(S3 - Markdown)]
-    E --> F[Lambda Extraccion]
-    G[Amazon Bedrock] <--> F
-    F --> H[(S3 - JSON)]
-    H --> I[Data Quality]
-    H -.-> J[Parquet / Glue / Athena]
-    J -.-> K[Streamlit]
-
-    L[Step Functions] -.-> B
-    L -.-> D
-    L -.-> F
-    M[EventBridge Scheduler] -.-> L
-    N[GitHub Actions + Terraform] -.-> L
+    subgraph Pipeline["Adquisición y publicación de datos"]
+        B[Bestinver y Azvalor] --> L1["1. Lambda: descarga PDF"]
+        L1 --> PDF[("S3 privado: PDF")]
+        PDF --> L2["2. Lambda: Markdown y OCR"]
+        L2 --> MD[("S3 privado: Markdown")]
+        MD --> L3["3. Lambda: extracción estructurada"]
+        BR[Amazon Bedrock] <--> L3
+        L3 --> JSON[("S3 privado: JSON con evidencias")]
+        JSON --> L4["4. Lambda: publicación Parquet"]
+        L4 --> PQ[("S3 privado: Parquet")]
+        L4 --> GL[Glue Data Catalog]
+        JSON -.-> DQ[Data Quality independiente]
+        SC[EventBridge Scheduler deshabilitado] -.-> SF[Step Functions]
+        SF -.-> L1
+        SF -.-> L2
+        SF -.-> L3
+        SF -.-> L4
+        CI["GitHub Actions + OIDC"] --> TF["Terraform: raíz terraform/"]
+        TF -.-> SF
+    end
+    subgraph Web["Capa web de consulta"]
+        TW["Terraform: raíz terraform_streamlit/"] -.-> UI["Fund Intelligence: Streamlit en EC2"]
+        UI <--> AT[Athena]
+        GL -.-> AT
+        PQ --> AT
+        AT --> RES[("S3 privado: resultados Athena")]
+    end
 ```
 
-Las conexiones hacia Parquet, Athena y Streamlit representan
-componentes pendientes de integración en v0.3.0.
-Data Quality se ejecuta de forma independiente.
+Las cuatro Lambda usan imágenes Docker en ECR. Streamlit funciona en Amazon Linux
+2023, instancia t3.small, con arranque automático mediante systemd; tiene un rol IAM
+de consulta y no ejecuta el pipeline ni invoca Bedrock. Las aplicaciones usan roles
+IAM sin credenciales permanentes. Las dos raíces Terraform mantienen estados separados.
 
-## 3. Stack tecnológico
+## Datos publicados y resultados
 
-| Componente | Tecnología |
-|---|---|
-| Lenguaje | Python |
-| Adquisición documental | Web scraping |
-| Procesamiento documental | PDF, OCR y Markdown |
-| Extracción IA | Amazon Bedrock y Structured Output |
-| Validación de esquema | Pydantic |
-| Almacenamiento | Amazon S3 |
-| Orquestación | AWS Step Functions y JSONata |
-| Computación | AWS Lambda |
-| Contenedores | Docker y Amazon ECR |
-| Automatización | EventBridge Scheduler |
-| Infraestructura como código | Terraform |
-| CI/CD | GitHub Actions y OIDC |
-| Monitorización | Amazon CloudWatch |
-
-## 4. Información extraída
-
-Cada KID genera un registro estructurado con diez campos:
-
-- ISIN.
-- Nombre del producto y clase.
-- Gestora.
-- Fecha del documento.
-- Indicador sintético de riesgo (SRI).
-- Periodo de mantenimiento recomendado.
-- Gastos corrientes.
-- Costes de entrada y salida.
-
-Los campos informados incluyen evidencias textuales.
-Los datos ausentes se representan mediante null.
-
-Las comisiones condicionadas temporalmente requieren interpretación
-de su evidencia y no deben considerarse automáticamente vigentes.
-
-## 5. Principales mejoras
-
-- Scraper robusto y validación de integridad documental.
-- Extracción estructurada mediante esquema JSON.
-- Validación determinista de ISIN, rangos y evidencias.
-- Idempotencia en las etapas Markdown y JSON.
-- Procesamiento paralelo de documentos.
-- Tres modos de ejecución y control explícito de fallos.
-- Construcción selectiva de imágenes Docker.
-- Autenticación de CI/CD mediante OIDC, sin claves AWS permanentes.
-- Almacenamiento documental privado en S3.
-
-## 6. Resultados
-
-Validación realizada sobre Bestinver los días 27 y 30 de noviembre de 2026.
-
-| Indicador | Resultado |
+| Captura analítica | KID |
 |---|---:|
-| PDF por captura | 37 |
-| KID por captura | 22 |
-| Extracciones totales evaluadas | 44 |
-| Campos evaluados | 440 |
-| Campos informados | 412 |
-| Evidencias verificadas | 412/412 |
-| Documentos con errores detectados | 0 |
-| ISIN válidos y únicos por captura | 22/22 |
-| Pruebas unitarias | 6/6 |
-| Pruebas funcionales AWS | 7/7 |
-| Coincidencia exacta entre extracciones | 219/220 |
-| Coincidencia ignorando capitalización | 220/220 |
-| Coincidencia de campos numéricos | 110/110 |
+| Bestinver · 20261130 | 22 |
+| Azvalor · 20261201 | 11 |
+| **Total publicado** | **33** |
 
-El pipeline completo procesó 22 KID desde cero en 503,096 segundos.
+Sobre esos 33 registros se evaluaron **330 campos**: 310 informados y 20 nulos,
+con una cobertura del **93,94 %**. Los 310 campos informados tuvieron coincidencia
+textual en la validación independiente. Cinco documentos presentan advertencias
+relativas a ocho campos de costes condicionados.
 
-Una ejecución posterior desde PDF con resultados existentes reutilizó
-22 documentos en 3,572 segundos, sin nuevas inferencias.
+La coincidencia textual acredita trazabilidad, no exactitud semántica ni vigencia
+de las comisiones. Los **55 KID procesados históricamente** corresponden a dos
+capturas Bestinver y una Azvalor; no son 55 registros analíticos publicados.
 
-## 7. Instalación local
+La validación final de Step Functions del 02/12/2026 terminó en SUCCEEDED en
+18,33 s: reutilizó 22 JSON, el Parquet y la partición Glue, sin extracciones nuevas
+ni fallos. Se ejecutó en modo desde_markdown; no fue un recorrido nuevo desde scraping.
+Los tiempos, pruebas AWS y alcance de las cifras están en [Validación](docs/validacion.md).
 
-Requisitos: Python, Git, AWS CLI y acceso autorizado a AWS.
-Docker y Terraform son necesarios para tareas de infraestructura.
+## Consulta e instalación local
+
+Fund Intelligence ofrece resumen, explorador, filtros, comparación de dos a cuatro
+productos, trazabilidad y exportación CSV. La URL pública de entrega se facilitará
+separadamente al profesor; no se publica en el repositorio.
+
+Para previsualizar la aplicación con datos sintéticos, sin AWS, desde la raíz y con
+Python 3.13 y Git instalados:
 
 ```powershell
-git clone https://github.com/rodovilllapa210/pipeline-fondos-miax.git
-cd pipeline-fondos-miax
 python -m venv .venv
-.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r streamlit_app/requirements.txt
+$env:FUND_DEMO = '1'
+.\.venv\Scripts\python.exe -m streamlit run streamlit_app/app.py --server.address=127.0.0.1 --browser.gatherUsageStats=false
 ```
 
-Consultar la configuración de AWS y las instrucciones de despliegue
-antes de ejecutar operaciones contra la nube.
+La demo no sustituye silenciosamente los datos reales cuando Athena falla.
+Las dependencias del procesamiento documental están en requirements.txt y las de cada
+etapa en su carpeta. Véase [Streamlit](streamlit_app/README.md) para el contrato de consulta.
 
-### Pruebas unitarias
+## Operación y documentación
 
-```powershell
-python -m unittest discover -s tests -v
-```
+Step Functions admite completo, desde_pdf y desde_markdown. Los tres modos alcanzan
+la publicación analítica cuando la captura está completa; los lotes parciales de
+recuperación pueden finalizar con una omisión explícita de publicación.
 
-## 8. Ejecución
+- [Arquitectura y contratos](docs/arquitectura.md).
+- [Despliegue, estados, arranque/parada de EC2 y costes](docs/despliegue-operacion.md).
+- [Validación, resultados y auditoría de seguridad](docs/validacion.md).
+- [Scrapers](webscrapper/README_scrapers.md), [Parquet/Glue/Athena](athena_data_layer/README.md)
+  y [despliegue EC2](streamlit_app/DESPLIEGUE.md).
 
-Step Functions admite tres modos:
+El Scheduler permanece deshabilitado. El CI/CD del pipeline se inicia manualmente
+con GitHub Actions y OIDC; el despliegue de Streamlit es independiente.
 
-| Modo | Descripción |
-|---|---|
-| completo | Descarga, conversión y extracción |
-| desde_pdf | Conversión y extracción desde PDF existentes |
-| desde_markdown | Extracción desde Markdown existentes |
+## Seguridad y limitaciones
 
-La infraestructura está desplegada en eu-west-3 (París).
-El Scheduler permanece deshabilitado para controlar el consumo.
+Git y Docker incorporan las exclusiones reforzadas en PR #7; los fixtures Morningstar
+contienen valores sintéticos en la versión actual. La auditoría estática previa no
+detectó credenciales privadas, pero no garantiza la ausencia absoluta de secretos
+desconocidos. El historial conserva identificadores técnicos, metadatos personales
+y valores originales; no se ha reescrito.
 
-## 9. Documentación técnica
+El alcance se limita a dos gestoras y un volumen documental reducido. Data Quality es
+independiente de Step Functions y verifica texto, no realiza una validación financiera
+exhaustiva. Las fechas documentales y los costes condicionados requieren interpretación.
 
-- [Arquitectura](docs/arquitectura.md)
-- [Despliegue y operación](docs/despliegue-operacion.md)
-- [Validación y resultados](docs/validacion.md)
+La web usa HTTP público únicamente para una demostración temporal. El refuerzo
+preventivo está publicado en Git, sin reconstrucción de las imágenes desplegadas.
+No se ha realizado una nueva ejecución completa con las cuatro etapas y documentos
+nuevos después de integrar Athena.
 
-## 10. Estado del proyecto
+## Referencias y autoría
 
-Versión validada: v0.3.0.
+Proyecto académico del XIV Máster MIA-X del Instituto BME.
 
-Pendiente de integración:
-
-- Segunda gestora: Azvalor.
-- Persistencia Parquet y consultas Athena.
-- Dashboard Streamlit y URL pública.
-
-## 11. Limitaciones
-
-- La validación textual no garantiza exactitud semántica absoluta.
-- El análisis de estabilidad comprende dos capturas de 22 KID.
-- La idempotencia se basa en la existencia de resultados.
-- Data Quality todavía no está integrado en Step Functions.
-- Las comisiones condicionadas requieren interpretación temporal.
-
-## 12. Referencias y autoría
-
-Proyecto académico desarrollado en el XIV Máster MIA-X del Instituto BME.
-
-Repositorio base:
-https://github.com/Ardark27/pipeline-fondos
-
-Material docente:
-https://github.com/Ardark27/miax-cloud
-
-Repositorio del equipo:
-https://github.com/rodovilllapa210/pipeline-fondos-miax
+- [Repositorio base](https://github.com/Ardark27/pipeline-fondos).
+- [Material docente](https://github.com/Ardark27/miax-cloud).
+- [Repositorio del equipo](https://github.com/rodovilllapa210/pipeline-fondos-miax).

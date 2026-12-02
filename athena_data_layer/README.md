@@ -4,9 +4,9 @@ La cuarta Lambda recibe el resumen de extracción y reutiliza `procesar_captura`
 publicar `curated/fondos/<fuente>/<AAAAMMDD>/fondos.parquet`. Después registra la
 partición `fuente, fecha_captura` en `pipeline_fondos.fondos_kid`. Terraform gestiona
 la base, tabla y workgroup `pipeline-fondos` en `eu-west-3`, sin crear otro bucket.
-Esta integración solo se ha probado localmente; no se ha desplegado ni consultado AWS.
-El autor de la PR comunicó una prueba sintética aislada con carpetas Hive anteriores;
-ese resultado no valida el registro de particiones ni las capturas reales de este proyecto.
+La capa está desplegada y las capturas reales están publicadas. El alcance de la consulta
+Athena y de la validación final de Step Functions está en
+[Validación y resultados](../docs/validacion.md); no se repiten en este cierre documental.
 
 ## Contrato de datos y de Streamlit
 
@@ -29,10 +29,10 @@ Las consultas no deben presentar estos valores como comisiones vigentes confirma
 `columnas_glue.json` contiene el esquema que consume Terraform; una prueba lo contrasta
 con el esquema Arrow. `sql/01_tabla.sql` es una referencia, no un segundo despliegue.
 
-Streamlit podrá consultar `pipeline_fondos.fondos_kid` en el workgroup `pipeline-fondos`,
+Streamlit consulta `pipeline_fondos.fondos_kid` en el workgroup `pipeline-fondos`,
 filtrando explícitamente `fuente` y `fecha_captura`. Resultados privados en
 `s3://miax14-pipeline-fondos/athena-results/`. La salida Terraform `athena` publica este
-contrato. No se implementa ni despliega Streamlit; su rol de lectura se asignará aparte.
+contrato. Streamlit y su rol de consulta se gestionan por separado en `terraform_streamlit/`.
 
 ## Completitud y recuperación
 
@@ -77,11 +77,12 @@ terraform -chdir=terraform validate
 git diff --check
 ```
 
-Las pruebas usan datos sintéticos, bloqueos de red y clientes AWS simulados. No repiten
-las 120 pruebas generales. PyArrow 22 está fijado para evitar cambios de serialización
+Las pruebas locales usan datos sintéticos, bloqueos de red y clientes AWS simulados.
+PyArrow 22 está fijado para evitar cambios de serialización
 entre ejecuciones. Docker usa Lambda Python 3.13 y paquetes binarios para x86_64;
-la arquitectura se fija en Terraform y en el workflow. Construcción e invocación reales
-pendientes. El bloqueo y reemplazo atómico del transformador local original se conservan.
+la arquitectura se fija en Terraform y en el workflow. La validación real de reutilización
+de la cuarta etapa no equivale a una nueva ejecución completa con documentos nuevos.
+El bloqueo y reemplazo atómico del transformador local original se conservan.
 
-Véase [DESPLIEGUE.md](DESPLIEGUE.md) para bootstrap, permisos y comandos propuestos de
-carga histórica y consulta. Ninguno de esos comandos remotos se ejecutó en esta integración.
+Véase [DESPLIEGUE.md](DESPLIEGUE.md) para bootstrap, permisos y procedimientos de
+carga histórica y consulta. Son instrucciones operativas, no acciones de este cierre.
