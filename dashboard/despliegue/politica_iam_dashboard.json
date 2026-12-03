@@ -1,0 +1,51 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AthenaSoloWorkgroupDashboard",
+      "Effect": "Allow",
+      "Action": [
+        "athena:StartQueryExecution",
+        "athena:GetQueryExecution",
+        "athena:GetQueryResults",
+        "athena:StopQueryExecution",
+        "athena:GetWorkGroup"
+      ],
+      "Resource": "arn:aws:athena:eu-west-3:<CUENTA>:workgroup/pipeline-fondos-dashboard"
+    },
+    {
+      "Sid": "GlueLecturaCatalogo",
+      "Effect": "Allow",
+      "Action": [
+        "glue:GetDatabase",
+        "glue:GetTable",
+        "glue:GetPartition",
+        "glue:GetPartitions"
+      ],
+      "Resource": [
+        "arn:aws:glue:eu-west-3:<CUENTA>:catalog",
+        "arn:aws:glue:eu-west-3:<CUENTA>:database/pipeline_fondos",
+        "arn:aws:glue:eu-west-3:<CUENTA>:table/pipeline_fondos/*"
+      ]
+    },
+    {
+      "Sid": "S3ListarCuratedYResultados",
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket", "s3:GetBucketLocation"],
+      "Resource": "arn:aws:s3:::miax14-pipeline-fondos",
+      "Condition": {"StringLike": {"s3:prefix": ["curated/*", "athena-results/dashboard/*"]}}
+    },
+    {
+      "Sid": "S3LeerParquetCurated",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject"],
+      "Resource": "arn:aws:s3:::miax14-pipeline-fondos/curated/*"
+    },
+    {
+      "Sid": "S3ResultadosAthena",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"],
+      "Resource": "arn:aws:s3:::miax14-pipeline-fondos/athena-results/dashboard/*"
+    }
+  ]
+}

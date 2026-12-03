@@ -1,0 +1,15 @@
+# Configuración de Streamlit para el dashboard (sin secretos).
+[theme]
+primaryColor = "#1d4f91"
+font = "sans serif"
+
+[server]
+headless = true
+runOnSave = false
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "viewer"
+showErrorDetails = "none"

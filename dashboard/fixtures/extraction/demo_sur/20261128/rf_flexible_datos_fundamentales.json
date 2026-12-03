@@ -1,0 +1,35 @@
+{
+  "markdown_origen": "markdown/demo_sur/20261128/rf_flexible_datos_fundamentales.md",
+  "modelo": "global.moonshotai.kimi-k3.1",
+  "datos": {
+    "isin": null,
+    "isin_evidencia": null,
+    "nombre_producto": "Fondo Sintético Renta Fija Flexible",
+    "nombre_producto_evidencia": "Producto: Fondo Sintético Renta Fija Flexible",
+    "nombre_clase": null,
+    "nombre_clase_evidencia": null,
+    "gestora": "Gestora Sintética Sur, SGIIC (ficticia)",
+    "gestora_evidencia": "Productor del PRIIP: Gestora Sintética Sur, SGIIC (ficticia)",
+    "fecha_documento": "2026-11-10",
+    "fecha_documento_evidencia": "Este documento es válido a fecha de 2026-11-10",
+    "sri": null,
+    "sri_evidencia": null,
+    "periodo_mantenimiento_anios": 3.0,
+    "periodo_mantenimiento_anios_evidencia": "Período de mantenimiento recomendado: 3 años",
+    "gastos_corrientes_pct": 0.9,
+    "gastos_corrientes_pct_evidencia": "Comisiones de gestión y otros costes: 0,90 %",
+    "costes_entrada_pct": 0.0,
+    "costes_entrada_pct_evidencia": "Costes de entrada: 0,00 %",
+    "costes_salida_pct": 0.0,
+    "costes_salida_pct_evidencia": "Costes de salida: 0,00 %"
+  },
+  "verificacion_evidencias": {
+    "nombre_producto": true,
+    "gestora": true,
+    "fecha_documento": true,
+    "periodo_mantenimiento_anios": true,
+    "gastos_corrientes_pct": true,
+    "costes_entrada_pct": true,
+    "costes_salida_pct": true
+  }
+}

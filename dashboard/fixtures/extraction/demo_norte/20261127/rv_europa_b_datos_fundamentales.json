@@ -1,0 +1,38 @@
+{
+  "markdown_origen": "markdown/demo_norte/20261127/rv_europa_b_datos_fundamentales.md",
+  "modelo": "global.moonshotai.kimi-k3.1",
+  "datos": {
+    "isin": "ZZ0000001055",
+    "isin_evidencia": "ISIN: ZZ0000001055 [sintético]",
+    "nombre_producto": "Fondo Sintético Renta Variable Europa",
+    "nombre_producto_evidencia": "Producto: Fondo Sintético Renta Variable Europa",
+    "nombre_clase": "Clase B",
+    "nombre_clase_evidencia": "Clase B del Fondo Sintético Renta Variable Europa",
+    "gestora": "Gestora Sintética Norte, SGIIC (ficticia)",
+    "gestora_evidencia": "Productor del PRIIP: Gestora Sintética Norte, SGIIC (ficticia)",
+    "fecha_documento": "2026-11-02",
+    "fecha_documento_evidencia": "Este documento es válido a fecha de 2026-11-02",
+    "sri": 4,
+    "sri_evidencia": "Hemos clasificado este producto en la clase de riesgo 4 en una escala de 7",
+    "periodo_mantenimiento_anios": 5.0,
+    "periodo_mantenimiento_anios_evidencia": "Período de mantenimiento recomendado: 5 años",
+    "gastos_corrientes_pct": 1.3,
+    "gastos_corrientes_pct_evidencia": "Comisiones de gestión y otros costes: 1,30 % (texto reformulado por el modelo)",
+    "costes_entrada_pct": 0.0,
+    "costes_entrada_pct_evidencia": "Costes de entrada: 0,00 %",
+    "costes_salida_pct": 0.0,
+    "costes_salida_pct_evidencia": "Costes de salida: 0,00 %"
+  },
+  "verificacion_evidencias": {
+    "isin": true,
+    "nombre_producto": true,
+    "nombre_clase": true,
+    "gestora": true,
+    "fecha_documento": true,
+    "sri": true,
+    "periodo_mantenimiento_anios": true,
+    "gastos_corrientes_pct": false,
+    "costes_entrada_pct": true,
+    "costes_salida_pct": true
+  }
+}

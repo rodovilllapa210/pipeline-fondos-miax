@@ -1,0 +1,35 @@
+{
+  "markdown_origen": "markdown/demo_sur/20261128/valor_iberico_datos_fundamentales.md",
+  "modelo": "global.moonshotai.kimi-k3.1",
+  "datos": {
+    "isin": "ZZ0000002046",
+    "isin_evidencia": "ISIN: ZZ0000002046 [sintético]",
+    "nombre_producto": "Fondo Sintético Valor Ibérico",
+    "nombre_producto_evidencia": "Producto: Fondo Sintético Valor Ibérico",
+    "nombre_clase": null,
+    "nombre_clase_evidencia": null,
+    "gestora": "Gestora Sintética Sur, SGIIC (ficticia)",
+    "gestora_evidencia": "Productor del PRIIP: Gestora Sintética Sur, SGIIC (ficticia)",
+    "fecha_documento": "2026-11-10",
+    "fecha_documento_evidencia": "Este documento es válido a fecha de 2026-11-10",
+    "sri": 5,
+    "sri_evidencia": "Hemos clasificado este producto en la clase de riesgo 5 en una escala de 7",
+    "periodo_mantenimiento_anios": 5.0,
+    "periodo_mantenimiento_anios_evidencia": "Período de mantenimiento recomendado: 5 años",
+    "gastos_corrientes_pct": 1.8,
+    "gastos_corrientes_pct_evidencia": "Comisiones de gestión y otros costes: 1,80 %",
+    "costes_entrada_pct": null,
+    "costes_entrada_pct_evidencia": null,
+    "costes_salida_pct": null,
+    "costes_salida_pct_evidencia": null
+  },
+  "verificacion_evidencias": {
+    "isin": true,
+    "nombre_producto": true,
+    "gestora": true,
+    "fecha_documento": true,
+    "sri": true,
+    "periodo_mantenimiento_anios": true,
+    "gastos_corrientes_pct": true
+  }
+}

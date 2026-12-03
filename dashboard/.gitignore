@@ -1,0 +1,4 @@
+# Secretos locales de Streamlit (credenciales y configuración de Athena): nunca al repositorio
+.streamlit/secrets.toml
+# Datos reales descargados para probar el modo json
+datos_locales/

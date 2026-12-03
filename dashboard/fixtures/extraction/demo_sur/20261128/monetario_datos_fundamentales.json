@@ -1,0 +1,37 @@
+{
+  "markdown_origen": "markdown/demo_sur/20261128/monetario_datos_fundamentales.md",
+  "modelo": "global.moonshotai.kimi-k3.1",
+  "datos": {
+    "isin": "ZZ0000002012",
+    "isin_evidencia": "ISIN: ZZ0000002012 [sintético]",
+    "nombre_producto": "Fondo Sintético Monetario",
+    "nombre_producto_evidencia": "Producto: Fondo Sintético Monetario",
+    "nombre_clase": null,
+    "nombre_clase_evidencia": null,
+    "gestora": "Gestora Sintética Sur, SGIIC (ficticia)",
+    "gestora_evidencia": "Productor del PRIIP: Gestora Sintética Sur, SGIIC (ficticia)",
+    "fecha_documento": "2026-10-30",
+    "fecha_documento_evidencia": "Este documento es válido a fecha de 2026-10-30",
+    "sri": 1,
+    "sri_evidencia": "Hemos clasificado este producto en la clase de riesgo 1 en una escala de 7",
+    "periodo_mantenimiento_anios": 0.5,
+    "periodo_mantenimiento_anios_evidencia": "Período de mantenimiento recomendado: 0.5 años",
+    "gastos_corrientes_pct": 0.15,
+    "gastos_corrientes_pct_evidencia": "Comisiones de gestión y otros costes: 0,15 %",
+    "costes_entrada_pct": 0.0,
+    "costes_entrada_pct_evidencia": "Costes de entrada: 0,00 %",
+    "costes_salida_pct": 0.0,
+    "costes_salida_pct_evidencia": "Costes de salida: 0,00 %"
+  },
+  "verificacion_evidencias": {
+    "isin": true,
+    "nombre_producto": true,
+    "gestora": true,
+    "fecha_documento": true,
+    "sri": true,
+    "periodo_mantenimiento_anios": true,
+    "gastos_corrientes_pct": true,
+    "costes_entrada_pct": true,
+    "costes_salida_pct": true
+  }
+}

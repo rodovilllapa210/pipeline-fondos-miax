@@ -1,0 +1,7 @@
+# Dependencias del dashboard (independientes de las Lambda del pipeline).
+streamlit>=1.50
+pandas>=2.2
+pyarrow>=17
+altair>=5.4
+# Solo para el modo athena
+boto3>=1.34
